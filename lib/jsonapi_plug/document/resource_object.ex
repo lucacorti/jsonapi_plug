@@ -45,7 +45,14 @@ defmodule JSONAPIPlug.Document.ResourceObject do
     }
   end
 
-  defp deserialize_id(%{"id" => id}) when is_binary(id) and byte_size(id) > 0, do: id
+  defp deserialize_id(%{"id" => id}) when is_binary(id), do: id
+
+  defp deserialize_id(%{"id" => _id}) do
+    raise InvalidDocument,
+      message: "Resource object 'id' must be a string",
+      reference: "https://jsonapi.org/format/1.0/#document-resource-object-identification"
+  end
+
   defp deserialize_id(_data), do: nil
 
   defp deserialize_lid(%{"lid" => lid}) when is_binary(lid) and byte_size(lid) > 0, do: lid
@@ -53,10 +60,10 @@ defmodule JSONAPIPlug.Document.ResourceObject do
 
   defp deserialize_type(%{"type" => type}) when is_binary(type) and byte_size(type) > 0, do: type
 
-  defp deserialize_type(%{"type" => type}) do
+  defp deserialize_type(_data) do
     raise InvalidDocument,
-      message: "Resource object type '#{type}' is invalid",
-      reference: "https://jsonapi.org/format/#document-resource-objects"
+      message: "Resource object must contain a non-empty string 'type'",
+      reference: "https://jsonapi.org/format/1.0/#document-resource-object-identification"
   end
 
   defp deserialize_attributes(%{"attributes" => %{"id" => _id}}) do

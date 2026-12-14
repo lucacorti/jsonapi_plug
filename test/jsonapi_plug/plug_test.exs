@@ -9,6 +9,63 @@ defmodule JSONAPIPlug.PlugTest do
   alias Plug.Conn
 
   describe "request body" do
+    for {method, path, resource} <- [
+          {:post, "/cars", %{"type" => "car"}},
+          {:patch, "/cars/1", %{"type" => "car", "id" => "1"}}
+        ],
+        {description, body} <- [
+          {"an array of two resources", %{"data" => [resource, resource]}},
+          {"an array of one resource", %{"data" => [resource]}},
+          {"an empty array", %{"data" => []}},
+          {"null data", %{"data" => nil}},
+          {"string data", %{"data" => "car"}},
+          {"numeric data", %{"data" => 1}},
+          {"boolean data", %{"data" => true}},
+          {"data without a type", %{"data" => %{}}},
+          {"data with a numeric type", %{"data" => %{resource | "type" => 1}}},
+          {"data with a numeric ID", %{"data" => Map.put(resource, "id", 1)}},
+          {"data with a null ID", %{"data" => Map.put(resource, "id", nil)}},
+          {"missing data", %{}}
+        ] do
+      test "#{method} #{path} rejects #{description}" do
+        conn =
+          conn(unquote(method), unquote(path), Jason.encode!(unquote(Macro.escape(body))))
+          |> put_req_header("content-type", JSONAPIPlug.mime_type())
+
+        assert_raise InvalidDocument, fn -> CarResourcePlug.call(conn, []) end
+        assert {400, _, _} = sent_resp(conn)
+      end
+    end
+
+    test "PATCH rejects a resource object without an ID" do
+      conn =
+        conn(:patch, "/cars/1", Jason.encode!(%{"data" => %{"type" => "car"}}))
+        |> put_req_header("content-type", JSONAPIPlug.mime_type())
+
+      assert_raise InvalidDocument, fn -> CarResourcePlug.call(conn, []) end
+      assert {400, _, _} = sent_resp(conn)
+    end
+
+    for {method, path, path_params, resource} <- [
+          {:post, "/cars", %{}, %{"type" => "user"}},
+          {:patch, "/cars/1", %{"id" => "1"}, %{"type" => "user", "id" => "1"}},
+          {:patch, "/cars/1", %{"id" => "1"}, %{"type" => "car", "id" => "2"}}
+        ] do
+      test "#{method} #{path} rejects a conflict with #{inspect(resource)}" do
+        conn =
+          conn(
+            unquote(method),
+            unquote(path),
+            Jason.encode!(%{"data" => unquote(Macro.escape(resource))})
+          )
+          |> Map.replace!(:path_params, unquote(Macro.escape(path_params)))
+          |> put_req_header("content-type", JSONAPIPlug.mime_type())
+
+        assert_raise InvalidDocument, fn -> CarResourcePlug.call(conn, []) end
+        assert {409, _, _} = sent_resp(conn)
+      end
+    end
+
     test "Ignores bodyless requests" do
       assert %Conn{private: %{jsonapi_plug: %JSONAPIPlug{params: %{}}}} =
                conn(:get, "/")
@@ -416,8 +473,8 @@ defmodule JSONAPIPlug.PlugTest do
     end
   end
 
-  test "rejects id in resource" do
-    assert_raise InvalidDocument, fn ->
+  test "rejects an unsupported client-generated ID with 403" do
+    conn =
       conn(
         :post,
         "/",
@@ -433,8 +490,9 @@ defmodule JSONAPIPlug.PlugTest do
       )
       |> put_req_header("content-type", JSONAPIPlug.mime_type())
       |> put_req_header("accept", JSONAPIPlug.mime_type())
-      |> UserResourcePlug.call([])
-    end
+
+    assert_raise InvalidDocument, fn -> UserResourcePlug.call(conn, []) end
+    assert {403, _, _} = sent_resp(conn)
   end
 
   test "accepts id in relationships" do
@@ -507,7 +565,7 @@ defmodule JSONAPIPlug.PlugTest do
     assert %Conn{private: %{jsonapi_plug: %JSONAPIPlug{params: params}}} =
              conn(
                :patch,
-               "/",
+               "/users/1",
                Jason.encode!(%{
                  "data" => %{
                    "id" => "1",
@@ -566,6 +624,7 @@ defmodule JSONAPIPlug.PlugTest do
                  ]
                })
              )
+             |> Map.replace!(:path_params, %{"id" => "1"})
              |> put_req_header("content-type", JSONAPIPlug.mime_type())
              |> put_req_header("accept", JSONAPIPlug.mime_type())
              |> UserResourcePlug.call([])

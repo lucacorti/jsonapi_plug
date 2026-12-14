@@ -129,6 +129,7 @@ defmodule JSONAPIPlug.Normalizer do
 
       {false, _id} ->
         raise InvalidDocument,
+          status: :forbidden,
           message: "Resource ID received in request and API forbids Client-Generated IDs",
           reference: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
     end
