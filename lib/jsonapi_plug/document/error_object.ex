@@ -56,9 +56,15 @@ defmodule JSONAPIPlug.Document.ErrorObject do
   end
 
   defp deserialize_source(nil), do: nil
-  defp deserialize_source(%{"header" => header}), do: %Source{header: header}
-  defp deserialize_source(%{"parameter" => parameter}), do: %Source{parameter: parameter}
-  defp deserialize_source(%{"pointer" => pointer}), do: %Source{pointer: pointer}
+
+  defp deserialize_source(%{"header" => header} = source) when map_size(source) == 1,
+    do: %Source{header: header}
+
+  defp deserialize_source(%{"parameter" => parameter} = source) when map_size(source) == 1,
+    do: %Source{parameter: parameter}
+
+  defp deserialize_source(%{"pointer" => pointer} = source) when map_size(source) == 1,
+    do: %Source{pointer: pointer}
 
   defp deserialize_source(_data) do
     raise InvalidRequest,
