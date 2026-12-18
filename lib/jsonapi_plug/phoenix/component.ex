@@ -22,7 +22,7 @@ defmodule JSONAPIPlug.Phoenix.Component do
       end
 
       def render(action, _assigns) do
-        raise "invalid action #{action}, use one of create.json, index.json, show.json, update.json"
+        raise "invalid action #{action}, use one of create.json, delete.json, index.json, show.json, update.json"
       end
     end
   end

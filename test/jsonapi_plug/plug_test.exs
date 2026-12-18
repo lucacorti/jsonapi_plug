@@ -4,7 +4,7 @@ defmodule JSONAPIPlug.PlugTest do
   import Plug.Conn
   import Plug.Test
 
-  alias JSONAPIPlug.Exceptions.{InvalidDocument, InvalidQuery}
+  alias JSONAPIPlug.Exceptions.InvalidRequest
   alias JSONAPIPlug.TestSupport.Plugs.{CarResourcePlug, PostResourcePlug, UserResourcePlug}
   alias Plug.Conn
 
@@ -417,7 +417,7 @@ defmodule JSONAPIPlug.PlugTest do
   end
 
   test "rejects id in resource" do
-    assert_raise InvalidDocument, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(
         :post,
         "/",
@@ -467,7 +467,7 @@ defmodule JSONAPIPlug.PlugTest do
   end
 
   test "rejects id in included resource" do
-    assert_raise InvalidDocument, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(
         :post,
         "/",
@@ -613,17 +613,21 @@ defmodule JSONAPIPlug.PlugTest do
     end
 
     test "parse_sort/2 raises on invalid sorts" do
-      assert_raise InvalidQuery, "invalid parameter sort=name for type post", fn ->
+      assert_raise InvalidRequest, "Invalid query parameter 'sort' value 'name' for 'post'", fn ->
         PostResourcePlug.call(conn(:get, "/?sort=name"), [])
       end
 
-      assert_raise InvalidQuery, "invalid parameter sort=no_prop for type user", fn ->
-        PostResourcePlug.call(conn(:get, "/?sort=author.noProp"), [])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'sort' value 'no_prop' for 'user'",
+                   fn ->
+                     PostResourcePlug.call(conn(:get, "/?sort=author.noProp"), [])
+                   end
 
-      assert_raise InvalidQuery, "invalid parameter sort=no_rel for type post", fn ->
-        PostResourcePlug.call(conn(:get, "/?sort=noRel"), [])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'sort' value 'no_rel' for 'post'",
+                   fn ->
+                     PostResourcePlug.call(conn(:get, "/?sort=noRel"), [])
+                   end
     end
 
     test "parse_filter/2 stores filters" do
@@ -723,29 +727,33 @@ defmodule JSONAPIPlug.PlugTest do
     end
 
     test "parse_include/2 errors with invalid includes" do
-      assert_raise InvalidQuery, "invalid parameter include=user for type post", fn ->
-        conn(:get, "/?include=user,comments.author")
-        |> PostResourcePlug.call([])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'include' value 'user' for 'post'",
+                   fn ->
+                     conn(:get, "/?include=user,comments.author")
+                     |> PostResourcePlug.call([])
+                   end
 
-      assert_raise InvalidQuery,
-                   "invalid parameter include=comments.author for type post",
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'include' value 'comments.author' for 'post'",
                    fn ->
                      conn(:get, "/?include=comments.author")
                      |> PostResourcePlug.call([])
                    end
 
-      assert_raise InvalidQuery,
-                   "invalid parameter include=comments.author.user for type post",
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'include' value 'comments.author.user' for 'post'",
                    fn ->
                      conn(:get, "/?include=comments.author.user")
                      |> PostResourcePlug.call([])
                    end
 
-      assert_raise InvalidQuery, "invalid parameter include=fake_rel for type post", fn ->
-        conn(:get, "/?include=fake-rel")
-        |> PostResourcePlug.call([])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'include' value 'fake_rel' for 'post'",
+                   fn ->
+                     conn(:get, "/?include=fake-rel")
+                     |> PostResourcePlug.call([])
+                   end
     end
 
     test "parse_fields/2 turns a fields map into a map of validated fields" do
@@ -755,15 +763,19 @@ defmodule JSONAPIPlug.PlugTest do
     end
 
     test "parse_fields/2 raises on invalid parsing" do
-      assert_raise InvalidQuery, "invalid parameter fields=my-type for type post", fn ->
-        conn(:get, "/?fields[my-type]=blag")
-        |> PostResourcePlug.call([])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'fields' value 'my-type' for 'post'",
+                   fn ->
+                     conn(:get, "/?fields[my-type]=blag")
+                     |> PostResourcePlug.call([])
+                   end
 
-      assert_raise InvalidQuery, "invalid parameter fields=my-type for type post", fn ->
-        conn(:get, "/?fields[my-type]=username")
-        |> PostResourcePlug.call([])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'fields' value 'my-type' for 'post'",
+                   fn ->
+                     conn(:get, "/?fields[my-type]=username")
+                     |> PostResourcePlug.call([])
+                   end
     end
 
     test "parse_page/2 turns a fields map into a map of pagination values" do

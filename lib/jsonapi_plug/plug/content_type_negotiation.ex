@@ -6,7 +6,7 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiation do
   [the specification](http://jsonapi.org/format/#content-negotiation-servers).
   """
 
-  alias JSONAPIPlug.Exceptions.InvalidHeader
+  alias JSONAPIPlug.{Document.ErrorObject, Exceptions.InvalidRequest}
   alias Plug.Conn
 
   @behaviour Plug
@@ -26,12 +26,22 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiation do
     if validate_header(conn, "content-type") do
       conn
     else
-      raise InvalidHeader,
-        status: :unsupported_media_type,
-        message:
-          "The 'content-type' request header must contain the JSON:API mime type (#{JSONAPIPlug.mime_type()})",
-        reference: "https://jsonapi.org/format/#content-negotiation.",
-        header: "content-type"
+      title =
+        "The 'content-type' request header must contain the JSON:API mime type (#{JSONAPIPlug.mime_type()})"
+
+      detail = "https://jsonapi.org/format/#content-negotiation."
+
+      raise InvalidRequest,
+        status: :usupported_media_type,
+        title: title,
+        detail: detail,
+        errors: [
+          %ErrorObject{
+            title: title,
+            detail: detail,
+            source: %ErrorObject.Source{header: "content-type"}
+          }
+        ]
     end
   end
 
@@ -39,12 +49,22 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiation do
     if validate_header(conn, "accept") do
       conn
     else
-      raise InvalidHeader,
-        status: :not_acceptable,
-        message:
-          "The 'accept' request header must contain the JSON:API mime type (#{JSONAPIPlug.mime_type()})",
-        reference: "https://jsonapi.org/format/#content-negotiation",
-        header: "accept"
+      title =
+        "The 'accept' request header must contain the JSON:API mime type (#{JSONAPIPlug.mime_type()})"
+
+      detail = "https://jsonapi.org/format/#content-negotiation."
+
+      raise InvalidRequest,
+        status: :unsupported_media_type,
+        title: title,
+        detail: detail,
+        errors: [
+          %ErrorObject{
+            title: title,
+            detail: detail,
+            source: %ErrorObject.Source{header: "accept"}
+          }
+        ]
     end
   end
 
