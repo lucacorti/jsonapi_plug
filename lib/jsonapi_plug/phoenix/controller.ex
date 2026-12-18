@@ -8,41 +8,68 @@ defmodule JSONAPIPlug.Phoenix.Controller do
   This pairs nicely with `JSONAPIPlug.Phoenix.Router.jsonapi_resource/3` macro to wire up routing to the controller.
   """
 
+  alias JSONAPIPlug.Document.ErrorObject
+
   @callback jsonapi_create(JSONAPIPlug.t()) ::
-              {:ok, Resource.t()} | {:error, term()}
+              {:ok, Resource.t()} | {:error, [ErrorObject.t()]}
   @callback jsonapi_delete(JSONAPIPlug.t(), Resource.id()) ::
-              {:ok, Resource.t()} | {:error, term()}
+              {:ok, Resource.t()} | {:error, [ErrorObject.t()]}
   @callback jsonapi_index(JSONAPIPlug.t()) ::
-              {:ok, Resource.t()} | {:error, term()}
+              {:ok, Resource.t()} | {:error, [ErrorObject.t()]}
   @callback jsonapi_show(JSONAPIPlug.t(), Resource.id()) ::
-              {:ok, Resource.t()} | {:error, term()}
+              {:ok, Resource.t()} | {:error, [ErrorObject.t()]}
   @callback jsonapi_update(JSONAPIPlug.t(), Resource.id()) ::
-              {:ok, Resource.t()} | {:error, term()}
+              {:ok, Resource.t()} | {:error, [ErrorObject.t()]}
 
   defmacro __using__(options) do
     quote do
       use Phoenix.Controller
       use JSONAPIPlug.Plug, unquote(options)
 
-      alias JSONAPIPlug.{Exceptions, Resource}
+      alias JSONAPIPlug.{Exceptions.InvalidRequest, Resource}
       alias Plug.Conn
 
       @behaviour JSONAPIPlug.Phoenix.Controller
 
       @impl JSONAPIPlug.Phoenix.Controller
-      def create_json(_jsonapi_plug), do: raise("Not Implemented")
+      def create_json(_jsonapi_plug) do
+        raise InvalidRequest,
+          title: "Operation not allowed",
+          description: "This resource does not implement the requested operation",
+          status: :method_not_allowed
+      end
 
       @impl JSONAPIPlug.Phoenix.Controller
-      def delete_json(_jsonapi_plug, _id), do: raise("Not Implemented")
+      def delete_json(_jsonapi_plug, _id) do
+        raise InvalidRequest,
+          title: "Operation not allowed",
+          description: "This resource does not implement the requested operation",
+          status: :method_not_allowed
+      end
 
       @impl JSONAPIPlug.Phoenix.Controller
-      def index_json(_jsonapi_plug), do: raise("Not Implemented")
+      def index_json(_jsonapi_plug) do
+        raise InvalidRequest,
+          title: "Operation not allowed",
+          description: "This resource does not implement the requested operation",
+          status: :method_not_allowed
+      end
 
       @impl JSONAPIPlug.Phoenix.Controller
-      def show_json(_jsonapi_plug, _id), do: raise("Not Implemented")
+      def show_json(_jsonapi_plug, _id) do
+        raise InvalidRequest,
+          title: "Operation not allowed",
+          description: "This resource does not implement the requested operation",
+          status: :method_not_allowed
+      end
 
       @impl JSONAPIPlug.Phoenix.Controller
-      def update_json(_jsonapi_plug, _id), do: raise("Not Implemented")
+      def update_json(_jsonapi_plug, _id) do
+        raise InvalidRequest,
+          title: "Operation not allowed",
+          description: "This resource does not implement the requested operation",
+          status: :method_not_allowed
+      end
 
       def create(%Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn, params) do
         case jsonapi_create(jsonapi_plug) do
@@ -51,8 +78,11 @@ defmodule JSONAPIPlug.Phoenix.Controller do
             |> put_status(:created)
             |> JSONAPIPlug.render(resource)
 
-          {:error, reason} ->
-            raise Exceptions.InvalidDocument, message: "test"
+          {:error, errors} ->
+            raise InvalidRequest,
+              title: "Invalid request",
+              detail: "Error while processing the request",
+              errors: errors
         end
       end
 
@@ -64,7 +94,10 @@ defmodule JSONAPIPlug.Phoenix.Controller do
             |> JSONAPIPlug.render(resource)
 
           {:error, reason} ->
-            raise Exceptions.InvalidDocument, message: "test"
+            raise InvalidRequest,
+              title: "Invalid request",
+              detail: "Error while processing the request",
+              errors: errors
         end
       end
 
@@ -76,7 +109,10 @@ defmodule JSONAPIPlug.Phoenix.Controller do
             |> JSONAPIPlug.render(resources)
 
           {:error, reason} ->
-            raise Exceptions.InvalidDocument, message: "test"
+            raise InvalidRequest,
+              title: "Invalid request",
+              detail: "Error while processing the request",
+              errors: errors
         end
       end
 
@@ -88,7 +124,10 @@ defmodule JSONAPIPlug.Phoenix.Controller do
             |> JSONAPIPlug.render(resource)
 
           {:error, reason} ->
-            raise Exceptions.InvalidDocument, message: "test"
+            raise InvalidRequest,
+              title: "Invalid request",
+              detail: "Error while processing the request",
+              errors: errors
         end
       end
 
@@ -100,7 +139,10 @@ defmodule JSONAPIPlug.Phoenix.Controller do
             |> JSONAPIPlug.render(resource)
 
           {:error, reason} ->
-            raise Exceptions.InvalidDocument, message: "test"
+            raise InvalidRequest,
+              title: "Invalid request",
+              detail: "Error while processing the request",
+              errors: errors
         end
       end
     end
