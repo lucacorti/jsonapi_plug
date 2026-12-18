@@ -4,8 +4,7 @@ defmodule JSONAPIPlug.Document.JSONAPIObject do
   """
 
   alias JSONAPIPlug.Document
-  alias JSONAPIPlug.Document.ErrorObject
-  alias JSONAPIPlug.Exceptions.InvalidDocument
+  alias JSONAPIPlug.Exceptions.InvalidRequest
 
   @type version :: :"1.0" | :"1.1"
 
@@ -20,15 +19,9 @@ defmodule JSONAPIPlug.Document.JSONAPIObject do
   defp deserialize_meta(%{"meta" => meta}) when is_map(meta), do: meta
 
   defp deserialize_meta(%{"meta" => _meta}) do
-    raise InvalidDocument,
-      message: "JSON:API Object 'meta' must be an object",
-      errors: [
-        %ErrorObject{
-          title: "JSON:API object 'meta' must be an object",
-          detail: "https://jsonapi.org/format/#document-jsonapi-object",
-          source: %{pointer: "/jsonapi/meta"}
-        }
-      ]
+    raise InvalidRequest,
+      title: "JSON:API object 'meta' must be an object",
+      detail: "https://jsonapi.org/format/#document-jsonapi-object"
   end
 
   defp deserialize_meta(_data), do: nil
@@ -36,15 +29,9 @@ defmodule JSONAPIPlug.Document.JSONAPIObject do
   defp deserialize_version(%{"version" => "1.1"}), do: :"1.1"
 
   defp deserialize_version(%{"version" => version}) do
-    raise InvalidDocument,
-      message: "JSON:API Object has invalid version (#{version})",
-      errors: [
-        %ErrorObject{
-          title: "JSON:API Object has invalid version (#{version})",
-          detail: "https://jsonapi.org/format/#document-jsonapi-object",
-          source: %{pointer: "/jsonapi/version"}
-        }
-      ]
+    raise InvalidRequest,
+      title: "JSON:API Object has invalid version (#{version})",
+      detail: "https://jsonapi.org/format/#document-jsonapi-object"
   end
 
   defp deserialize_version(_data), do: nil

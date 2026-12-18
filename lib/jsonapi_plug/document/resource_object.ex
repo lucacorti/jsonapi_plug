@@ -6,8 +6,8 @@ defmodule JSONAPIPlug.Document.ResourceObject do
   """
 
   alias JSONAPIPlug.Document
-  alias JSONAPIPlug.Document.{ErrorObject, LinkObject, RelationshipObject}
-  alias JSONAPIPlug.Exceptions.InvalidDocument
+  alias JSONAPIPlug.Document.{LinkObject, RelationshipObject}
+  alias JSONAPIPlug.Exceptions.InvalidRequest
 
   @type id :: String.t()
   @type type :: String.t()
@@ -52,36 +52,21 @@ defmodule JSONAPIPlug.Document.ResourceObject do
   defp deserialize_type(%{"type" => type}) when is_binary(type) and byte_size(type) > 0, do: type
 
   defp deserialize_type(%{"type" => type}) do
-    raise InvalidDocument,
-      message: "Resource object type '#{type}' is invalid",
-      errors: [
-        %ErrorObject{
-          title: "Resource object type (#{type}) is invalid",
-          detail: "https://jsonapi.org/format/#document-resource-objects"
-        }
-      ]
+    raise InvalidRequest,
+      title: "Resource object type '#{type}' is invalid",
+      detail: "https://jsonapi.org/format/#document-resource-objects"
   end
 
   defp deserialize_attributes(%{"attributes" => %{"id" => _id}}) do
-    raise InvalidDocument,
-      message: "Resource object cannot have an attribute named 'id'",
-      errors: [
-        %ErrorObject{
-          title: "Resource object cannot have an attribute named 'id'",
-          detail: "https://jsonapi.org/format/#document-resource-objects"
-        }
-      ]
+    raise InvalidRequest,
+      title: "Resource object cannot have an attribute named 'id'",
+      detail: "https://jsonapi.org/format/#document-resource-objects"
   end
 
   defp deserialize_attributes(%{"attributes" => %{"type" => _type}}) do
-    raise InvalidDocument,
-      message: "Resource object cannot have an attribute named 'type'",
-      errors: [
-        %ErrorObject{
-          title: "Resource object cannot have an attribute named 'type'",
-          detail: "https://jsonapi.org/format/#document-resource-objects"
-        }
-      ]
+    raise InvalidRequest,
+      title: "Resource object cannot have an attribute named 'type'",
+      detail: "https://jsonapi.org/format/#document-resource-objects"
   end
 
   defp deserialize_attributes(%{"attributes" => attributes})
@@ -99,25 +84,15 @@ defmodule JSONAPIPlug.Document.ResourceObject do
   defp deserialize_links(_data), do: nil
 
   defp deserialize_relationships(%{"relationships" => %{"id" => _id}}) do
-    raise InvalidDocument,
-      message: "Resource object cannot have a relationship named 'id'",
-      errors: [
-        %ErrorObject{
-          title: "Resource object cannot have a relationship named 'id'",
-          detail: "https://jsonapi.org/format/#document-resource-objects"
-        }
-      ]
+    raise InvalidRequest,
+      title: "Resource object cannot have a relationship named 'id'",
+      detail: "https://jsonapi.org/format/#document-resource-objects"
   end
 
   defp deserialize_relationships(%{"relationships" => %{"type" => _type}}) do
-    raise InvalidDocument,
-      message: "Resource object cannot have a relationship named 'type'",
-      errors: [
-        %ErrorObject{
-          title: "Resource object cannot have a relationship named 'type'",
-          detail: "https://jsonapi.org/format/#document-resource-objects"
-        }
-      ]
+    raise InvalidRequest,
+      title: "Resource object cannot have a relationship named 'type'",
+      detail: "https://jsonapi.org/format/#document-resource-objects"
   end
 
   defp deserialize_relationships(%{"relationships" => relationships})
@@ -134,14 +109,9 @@ defmodule JSONAPIPlug.Document.ResourceObject do
   defp deserialize_relationships(%{
          "relationships" => _relationships
        }) do
-    raise InvalidDocument,
-      message: "Resource object 'relationships' attribute must be an object",
-      errors: [
-        %ErrorObject{
-          title: "Resource object 'relationships' attribute must be an object",
-          detail: "https://jsonapi.org/format/#document-resource-object-relationships"
-        }
-      ]
+    raise InvalidRequest,
+      title: "Resource object 'relationships' attribute must be an object",
+      detail: "https://jsonapi.org/format/#document-resource-object-relationships"
   end
 
   defp deserialize_relationships(_data), do: %{}
@@ -149,14 +119,9 @@ defmodule JSONAPIPlug.Document.ResourceObject do
   defp deserialize_meta(%{"meta" => meta}) when is_map(meta), do: meta
 
   defp deserialize_meta(%{"meta" => _meta}) do
-    raise InvalidDocument,
-      message: "Resource object 'meta' must be an object",
-      errors: [
-        %ErrorObject{
-          title: "Resource object 'meta' must be an object",
-          detail: "https://jsonapi.org/format/#document-resource-objects"
-        }
-      ]
+    raise InvalidRequest,
+      title: "Resource object 'meta' must be an object",
+      detail: "https://jsonapi.org/format/#document-resource-objects"
   end
 
   defp deserialize_meta(_data), do: nil

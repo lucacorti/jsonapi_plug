@@ -6,7 +6,7 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Sort do
   format and converts them to Ecto `order_by` format for ease of use.
   """
 
-  alias JSONAPIPlug.{Exceptions.InvalidQuery, QueryParser, Resource}
+  alias JSONAPIPlug.{Document.ErrorObject, Exceptions.InvalidRequest, QueryParser, Resource}
 
   @behaviour QueryParser
 
@@ -23,7 +23,19 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Sort do
   end
 
   def parse(%JSONAPIPlug{resource: resource}, sort) do
-    raise InvalidQuery, type: Resource.type(resource), param: "sort", value: inspect(sort)
+    title = "Invalid query parameter"
+    detail = "'sort' value '#{sort}' for '#{Resource.type(resource)}'"
+
+    raise InvalidRequest,
+      title: title,
+      detail: detail,
+      errors: [
+        %ErrorObject{
+          title: title,
+          detail: detail,
+          source: %ErrorObject.Source{parameter: "sort"}
+        }
+      ]
   end
 
   defp parse_sort_field(field_name, resource) do
@@ -42,7 +54,19 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Sort do
       )
 
     if field_name not in valid_attributes do
-      raise InvalidQuery, type: Resource.type(resource), param: "sort", value: field_name
+      title = "Invalid query parameter"
+      detail = "'sort' value '#{field_name}' for '#{Resource.type(resource)}'"
+
+      raise InvalidRequest,
+        title: title,
+        detail: detail,
+        errors: [
+          %ErrorObject{
+            title: title,
+            detail: detail,
+            source: %ErrorObject.Source{parameter: "sort"}
+          }
+        ]
     end
 
     [field_name | components]
@@ -61,7 +85,19 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Sort do
       )
 
     if field_name not in valid_relationships do
-      raise InvalidQuery, type: Resource.type(resource), param: "sort", value: field_name
+      title = "Invalid query parameter"
+      detail = "'sort' value '#{field_name}' for '#{Resource.type(resource)}'"
+
+      raise InvalidRequest,
+        title: title,
+        detail: detail,
+        errors: [
+          %ErrorObject{
+            title: title,
+            detail: detail,
+            source: %ErrorObject.Source{parameter: "sort"}
+          }
+        ]
     end
 
     related_resource =

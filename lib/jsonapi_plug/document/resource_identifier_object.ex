@@ -6,8 +6,8 @@ defmodule JSONAPIPlug.Document.ResourceIdentifierObject do
   """
 
   alias JSONAPIPlug.Document
-  alias JSONAPIPlug.Document.{ErrorObject, ResourceObject}
-  alias JSONAPIPlug.Exceptions.InvalidDocument
+  alias JSONAPIPlug.Document.ResourceObject
+  alias JSONAPIPlug.Exceptions.InvalidRequest
 
   @type t :: %__MODULE__{
           id: ResourceObject.id() | nil,
@@ -36,14 +36,9 @@ defmodule JSONAPIPlug.Document.ResourceIdentifierObject do
   defp deserialize_meta(%{"meta" => meta}) when is_map(meta), do: meta
 
   defp deserialize_meta(%{"meta" => _meta}) do
-    raise InvalidDocument,
-      message: "Resource Identifier object 'meta' must be an object",
-      errors: [
-        %ErrorObject{
-          title: "Resource Identifier object 'meta' must be an object",
-          detail: "https://jsonapi.org/format/#document-resource-identifier-objects"
-        }
-      ]
+    raise InvalidRequest,
+      title: "Resource Identifier object 'meta' must be an object",
+      detail: "https://jsonapi.org/format/#document-resource-identifier-objects"
   end
 
   defp deserialize_meta(_payload), do: nil
@@ -51,13 +46,8 @@ defmodule JSONAPIPlug.Document.ResourceIdentifierObject do
   defp deserialize_type(%{"type" => type}) when is_binary(type) and byte_size(type) > 0, do: type
 
   defp deserialize_type(type) do
-    raise InvalidDocument,
-      message: "Resource Identifier object type '#{type}' is invalid",
-      errors: [
-        %ErrorObject{
-          title: "Resource Identifier object type '#{type}' is invalid",
-          detail: "https://jsonapi.org/format/#document-resource-objects"
-        }
-      ]
+    raise InvalidRequest,
+      title: "Resource Identifier object type (#{type}) is invalid",
+      detail: "https://jsonapi.org/format/#document-resource-objects"
   end
 end

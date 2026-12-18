@@ -110,8 +110,9 @@ defmodule JSONAPIPlug.Plug do
 
   require Logger
 
-  alias JSONAPIPlug.{API, Document, Exceptions, Resource}
+  alias JSONAPIPlug.{API, Document, Resource}
   alias JSONAPIPlug.Document.ErrorObject
+  alias JSONAPIPlug.Exceptions.InvalidRequest
   alias JSONAPIPlug.Plug.{ContentTypeNegotiation, Params, QueryParam, ResponseContentType}
   alias Plug.Conn
 
@@ -145,51 +146,38 @@ defmodule JSONAPIPlug.Plug do
   @impl Plug.ErrorHandler
   def handle_errors(
         conn,
-        %{kind: :error, reason: %Exceptions.InvalidAttributes{} = exception, stack: _stack}
+        %{kind: :error, reason: %InvalidRequest{} = exception, stack: _stack}
       ) do
-    send_errors(conn, :not_acceptable, exception.errors)
-  end
-
-  def handle_errors(
-        conn,
-        %{kind: :error, reason: %Exceptions.InvalidDocument{} = exception, stack: _stack}
-      ) do
-    send_errors(conn, :bad_request, exception.errors)
-  end
-
-  def handle_errors(
-        conn,
-        %{kind: :error, reason: %Exceptions.InvalidHeader{} = exception, stack: _stack}
-      ) do
-    send_errors(conn, exception.status, [
-      %ErrorObject{
-        detail: "#{exception.message}. See #{exception.reference} for more information.",
-        source: %{pointer: "/header/#{exception.header}"}
-      }
-    ])
-  end
-
-  def handle_errors(
-        conn,
-        %{kind: :error, reason: %Exceptions.InvalidQuery{} = exception, stack: _stack}
-      ) do
-    send_errors(conn, :bad_request, [
-      %ErrorObject{
-        detail: exception.message,
-        source: %{pointer: "/query/#{exception.param}"}
-      }
-    ])
+    send_error(conn, exception.status, exception.errors)
   end
 
   def handle_errors(conn, error) do
     Logger.error("Unhandled exception: #{inspect(error)}")
-    send_resp(conn, 500, "Something went wrong")
+
+    send_error(conn, :internal_server_error, [
+      %Document.ErrorObject{
+        title: "Internal Server Error",
+        detail: "Contact the system administrator to solve your issue."
+      }
+    ])
   end
 
-  defp send_errors(conn, code, errors) do
+  defp send_error(conn, code, errors) do
     conn
     |> put_resp_content_type(JSONAPIPlug.mime_type())
-    |> send_resp(code, Jason.encode!(%Document{errors: errors}))
+    |> send_resp(
+      code,
+      Jason.encode!(%Document{
+        errors:
+          Enum.map(errors, fn %ErrorObject{} = error ->
+            %{
+              error
+              | status: error.status || to_string(Conn.Status.code(code)),
+                code: error.code || code
+            }
+          end)
+      })
+    )
     |> halt()
   end
 

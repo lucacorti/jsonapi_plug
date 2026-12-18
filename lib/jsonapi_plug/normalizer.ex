@@ -27,16 +27,14 @@ defmodule JSONAPIPlug.Normalizer do
   config :my_app, MyApp.API, normalizer: MyApp.API.Normalizer
   ```
 
-  You can return an error during parsing by raising `JSONAPIPlug.Exceptions.InvalidDocument` at
-  any point in your normalizer code.
+  You can return an error during parsing by raising `JSONAPIPlug.Exceptions.InvalidRequest` at any point in your normalizer code.
   """
 
   alias JSONAPIPlug.{Document, Pagination, Resource}
-  alias JSONAPIPlug.Exceptions.{InvalidAttributes, InvalidDocument}
+  alias JSONAPIPlug.Exceptions.InvalidRequest
   alias JSONAPIPlug.Resource.{Attribute, Links, Meta, Validator}
 
   alias JSONAPIPlug.Document.{
-    ErrorObject,
     RelationshipObject,
     ResourceIdentifierObject,
     ResourceObject
@@ -111,14 +109,10 @@ defmodule JSONAPIPlug.Normalizer do
        ) do
     case {jsonapi_plug.config[:client_generated_ids], resource_object.id} do
       {true, nil} ->
-        raise InvalidDocument,
-          message: "Resource ID not received in request and API requires Client-Generated IDs",
-          errors: [
-            %ErrorObject{
-              title: "Resource ID not received in request and API requires Client-Generated IDs",
-              detail: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
-            }
-          ]
+        raise InvalidRequest,
+          status: :forbidden,
+          title: "Resource ID not received in request and API requires Client-Generated IDs",
+          detail: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
 
       {true, id} ->
         jsonapi_plug.config[:normalizer].denormalize_attribute(
@@ -131,14 +125,10 @@ defmodule JSONAPIPlug.Normalizer do
         params
 
       {false, _id} ->
-        raise InvalidDocument,
-          message: "Resource ID not received in request and API forbids Client-Generated IDs",
-          errors: [
-            %ErrorObject{
-              title: "Resource ID not received in request and API requires Client-Generated IDs",
-              detail: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
-            }
-          ]
+        raise InvalidRequest,
+          status: :forbidden,
+          title: "Resource ID received in request and API forbids Client-Generated IDs",
+          detail: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
     end
   end
 
@@ -160,7 +150,8 @@ defmodule JSONAPIPlug.Normalizer do
         params
 
       {:error, errors} ->
-        raise InvalidAttributes,
+        raise InvalidRequest,
+          status: :unprocessable_content,
           message: "Resource '#{Resource.type(resource)}' is invalid.",
           errors: errors
     end
@@ -238,29 +229,19 @@ defmodule JSONAPIPlug.Normalizer do
           )
 
         {true, %RelationshipObject{data: nil}} ->
-          raise InvalidDocument,
-            message: "Null of resources for many relationship during normalization",
-            reference: nil
+          raise InvalidRequest,
+            title: "No resources for many relationship during normalization",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {true, _related_data} ->
-          raise InvalidDocument,
-            message: "Invalid value for '#{Resource.type(resource)}' relationship '#{name}'",
-            errors: [
-              %ErrorObject{
-                title: "Invalid value for '#{Resource.type(resource)}' relationship '#{name}'",
-                detail: "Relationship '#{name}' is one-to-many but a single value was received."
-              }
-            ]
+          raise InvalidRequest,
+            title: "Single resource for many relationship during normalization",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {false, %RelationshipObject{data: data}} when is_list(data) ->
-          raise InvalidDocument,
-            message: "Invalid value for '#{Resource.type(resource)}' relationship '#{name}'",
-            errors: [
-              %ErrorObject{
-                title: "Invalid value for '#{Resource.type(resource)}' relationship '#{name}'",
-                detail: "Relationship '#{name}' is one-to-one but a list was received."
-              }
-            ]
+          raise InvalidRequest,
+            title: "List of resources for one-to-one relationship during normalization",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {false, %RelationshipObject{data: resource_identifier_object} = relationship_object} ->
           value =
@@ -434,24 +415,14 @@ defmodule JSONAPIPlug.Normalizer do
 
       case {related_many, related_resource} do
         {false, related_resources} when is_list(related_resources) ->
-          raise InvalidDocument,
-            message: "Invalid value for '#{Resource.type(resource)}' relationship '#{key}'",
-            errors: [
-              %ErrorObject{
-                title: "Invalid value for '#{Resource.type(resource)}' relationship '#{key}'",
-                detail: "Relationship '#{key}' is one-to-one but a list was received."
-              }
-            ]
+          raise InvalidRequest,
+            title: "List of resources given to render for one-to-one relationship",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {true, _related_resource} when not is_list(related_resource) ->
-          raise InvalidDocument,
-            message: "Invalid value for '#{Resource.type(resource)}' relationship '#{key}'",
-            errors: [
-              %ErrorObject{
-                title: "Invalid value for '#{Resource.type(resource)}' relationship '#{key}'",
-                detail: "Relationship '#{key}' is one-to-many but a single value was received."
-              }
-            ]
+          raise InvalidRequest,
+            title: "Single resource given to render for many relationship",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {_related_many, related_resource} ->
           {
@@ -544,7 +515,6 @@ defmodule JSONAPIPlug.Normalizer do
     related_data = Map.get(resource, relationship)
     related_loaded? = relationship_loaded?(related_data)
     related_many = Resource.field_option(resource, relationship, :many)
-    related_resource = struct(Resource.field_option(resource, relationship, :resource))
 
     case {related_loaded?, related_many, related_data} do
       {true, true, related_data} when is_list(related_data) ->
@@ -553,29 +523,14 @@ defmodule JSONAPIPlug.Normalizer do
         end)
 
       {true, _related_many, related_data} when is_list(related_data) ->
-        raise InvalidDocument,
-          message:
-            "Invalid value for '#{Resource.type(related_resource)}' relationship '#{relationship}'",
-          errors: [
-            %ErrorObject{
-              title:
-                "Invalid value for '#{Resource.type(related_resource)}' relationship '#{relationship}'",
-              detail: "Relationship '#{relationship}' is one-to-one but a list was received."
-            }
-          ]
+        raise InvalidRequest,
+          title: "List of resources given to render for one-to-one relationship",
+          detail: "https://jsonapi.org/format/#document-compound-documents"
 
       {true, true, _related_data} ->
-        raise InvalidDocument,
-          message:
-            "Invalid value for '#{Resource.type(related_resource)}' relationship '#{relationship}'",
-          errors: [
-            %ErrorObject{
-              title:
-                "Invalid value for '#{Resource.type(related_resource)}' relationship '#{relationship}'",
-              detail:
-                "Relationship '#{relationship}' is one-to-many but a single value was received."
-            }
-          ]
+        raise InvalidRequest,
+          title: "Single resource given to render for many relationship",
+          detail: "https://jsonapi.org/format/#document-compound-documents"
 
       {true, _related_many, _related_data} ->
         put_included(included, normalize_resource(conn, related_data, options))
