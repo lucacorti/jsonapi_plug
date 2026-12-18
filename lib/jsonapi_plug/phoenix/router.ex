@@ -1,11 +1,6 @@
 defmodule JSONAPIPlug.Phoenix.Router do
   @moduledoc "JSONAPIPlug Phoenix router helpers"
 
-  @actions [:create, :delete, :index, :show, :update]
-
-  @typedoc "Phoenix controller actions"
-  @type action :: :create | :delete | :index | :show | :update
-
   @doc "Requires the helper macros"
   @spec __using__([]) :: Macro.t()
   defmacro __using__(_opts \\ []) do
@@ -23,35 +18,11 @@ defmodule JSONAPIPlug.Phoenix.Router do
 
   As per the `JSON:API` spec, the `:update` action is generated as a `PATCH` on `/:id` under the given path.
   """
-  @spec jsonapi_resource(String.t(), module(), [action()]) :: Macro.t()
-  defmacro jsonapi_resource(path, controller, actions \\ @actions)
-
-  defmacro jsonapi_resource(_path, _controller, []),
-    do: raise("jsonapi_resource actions cannot be empty")
-
-  defmacro jsonapi_resource(path, controller, actions) do
-    {update?, actions} =
-      Enum.reduce(actions, {false, []}, fn
-        :update, {_update?, actions} ->
-          {true, actions}
-
-        action, {update?, actions} when action in [:create, :delete, :index, :show] ->
-          {update?, [action | actions]}
-
-        action, _acc ->
-          raise "Invalid action #{action} for jsonapi_resource, valid actions are #{Enum.join(@actions, ", ")}"
-      end)
-
-    update =
-      if update? do
-        quote do
-          patch unquote(path <> "/:id"), unquote(controller), :update
-        end
-      end
-
+  @spec jsonapi_resource(String.t(), module()) :: Macro.t()
+  defmacro jsonapi_resource(path, controller) do
     quote do
-      resource(unquote(path), unquote(controller), only: unquote(actions))
-      unquote(update)
+      resource(unquote(path), unquote(controller), only: [:create, :delete, :index, :show])
+      patch unquote(path <> "/:id"), unquote(controller), :update
     end
   end
 end
