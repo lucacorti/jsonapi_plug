@@ -149,6 +149,8 @@ Once you receive a request in your controller and load data, you just call rende
   end
 ```
 
+You can implement only the callbacks for operations you want to support. The default implementation returns 405 method not allowed.
+
 ### Usage with Plug
 
 If you have a `Plug` application, assuming you already set up routing you can call `JSONAPIPlug.render/4` in your
