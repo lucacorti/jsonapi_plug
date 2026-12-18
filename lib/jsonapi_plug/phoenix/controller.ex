@@ -5,6 +5,10 @@ defmodule JSONAPIPlug.Phoenix.Controller do
   Controller scaffolding to setup processing of requests from a resource coming from the router.
   Default implementations for all the callbacks raise, so you only implement the operations you actually need.
 
+  When implementing the callbacks, you have to return the resource or resources resulting from the operation or a
+  list of `JSONAPIPlug.ErrorObject`s. You can also raise `JSONAPIPlug.InvalidRequest` directly from your code and
+  provide the errors in the exception.
+
   This pairs nicely with `JSONAPIPlug.Phoenix.Router.jsonapi_resource/3` macro to wire up routing to the controller.
   """
 
