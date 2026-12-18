@@ -9,7 +9,7 @@ defmodule JSONAPIPlug.Document.RelationshipObject do
     Document,
     Document.LinkObject,
     Document.ResourceIdentifierObject,
-    Exceptions.InvalidDocument
+    Exceptions.InvalidRequest
   }
 
   @type links :: %{atom() => LinkObject.t()}
@@ -53,9 +53,9 @@ defmodule JSONAPIPlug.Document.RelationshipObject do
     do: meta
 
   defp deserialize_meta(%{"meta" => _meta}) do
-    raise InvalidDocument,
-      message: "Relationship object 'meta' must be an object",
-      reference: "https://jsonapi.org/format/#document-resource-object-relationships"
+    raise InvalidRequest,
+      title: "Relationship object 'meta' must be an object",
+      detail: "https://jsonapi.org/format/#document-resource-object-relationships"
   end
 
   defp deserialize_meta(_data), do: nil

@@ -93,8 +93,10 @@ To serve JSON:API resources in Phoenix, you need to define routes in your router
 ```elixir
 defmodule MyAppWeb.Router do
   ...
-  resource "/posts", MyApp.PostsController, only: [:create, :index, :show]
-  patch "/posts/:id", MyApp.PostsController, :update
+  use JSONAPIPlug.Phoenix.Router
+  ...
+  
+  jsonapi_resource "/posts", MyApp.PostsController
 end
 ```
 
@@ -112,67 +114,42 @@ Once you receive a request in your controller and load data, you just call rende
 ```elixir
   defmodule MyAppWeb.PostsController do
     ...
-    plug JSONAPIPlug.Plug, api: MyApp.API, path: "posts", resource: MyApp.Post
+    use JSONAPIPlug.Phoenix.Controller, api: MyApp.API, path: "posts", resource: MyApp.Post
     ...
 
-    def create(%Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn, params) do
+    @impl JSONAPIPlug.Phoenix.Controller
+    def jsonapi_create(%JSONAPIPlug{} = jsonapi_plug) do
       post = ...create a post using jsonapi_plug parsed parameters...
-      render(conn, "create.json", %{data: post})
+      {:ok, post}
     end
 
-    def index(%Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn, _params) do
-      posts = ...load data using jsonapi_plug parsed parameters...
-      render(conn, "index.json", %{data: post})
+    @impl JSONAPIPlug.Phoenix.Controller
+    def jsonapi_delete(%JSONAPIPlug{} = jsonapi_plug, id) do
+      post = ...delete a post using jsonapi_plug parsed parameters...
+      {:ok, post}
     end
-
-    def show(%Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn, _params) do
-      post = ...load data using jsonapi_plug parsed parameters...
-      render(conn, "show.json", %{data: post})
+    
+    @impl JSONAPIPlug.Phoenix.Controller
+    def jsonapi_index(%JSONAPIPlug{} = jsonapi_plug) do
+      posts = ...retrieve posts using jsonapi_plug parsed parameters...
+      {:ok, posts}
     end
-
-    def update(%Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn, params) do
+    
+    @impl JSONAPIPlug.Phoenix.Controller
+    def jsonapi_show(%JSONAPIPlug{} = jsonapi_plug, id) do
+      post = ...retrieve a post using jsonapi_plug parsed parameters...
+      {:ok, post}
+    end
+    
+    @impl JSONAPIPlug.Phoenix.Controller
+    def jsonapi_update(%JSONAPIPlug{} = jsonapi_plug, id) do
       post = ...update a post using jsonapi_plug parsed parameters...
-      render(conn, "update.json", %{data: post})
+      {:ok, post}
     end
   end
 ```
 
-For phoenix to dispatch this for rendering you need to add this code to your `MyAppWeb` module:
-
-```elixir
-def MyAppWeb do
- ...
-
-  def json_api do
-    quote do
-      use JSONAPIPlug.Phoenix.Component
-    end
-  end
-
-...
-end
-```
-
-and define a corresponding rendering template module:
-
-```elixir
-defmodule SibillWeb.PostsJSON do
-  @moduledoc false
-
-  use MyAppWeb, :json_api
-end
-```
-
-alternatively you can skip these steps by calling `JSONAPIPlug.render/4` directly instead of `render/3` in you controller:
-
-```elixir
-...
-    def show(%Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn, _params) do
-      post = ...load data using jsonapi_plug parsed parameters...
-      JSONAPIPlug.render(conn, post \\ nil, meta \\ nil, options \\ [])
-    end
-...
-```
+You can implement only the callbacks for operations you want to support. The default implementation returns 405 method not allowed.
 
 ### Usage with Plug
 

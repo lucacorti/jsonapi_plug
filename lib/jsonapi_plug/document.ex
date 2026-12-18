@@ -13,7 +13,7 @@ defmodule JSONAPIPlug.Document do
     Document.JSONAPIObject,
     Document.LinkObject,
     Document.ResourceObject,
-    Exceptions.InvalidDocument,
+    Exceptions.InvalidRequest,
     Resource
   }
 
@@ -97,9 +97,9 @@ defmodule JSONAPIPlug.Document do
   end
 
   defp deserialize_data(%{"data" => _data, "errors" => _errors}) do
-    raise InvalidDocument,
-      message: "Document cannot contain both 'data' and 'errors' members",
-      reference: "https://jsonapi.org/format/#document-top-level"
+    raise InvalidRequest,
+      title: "Document cannot contain both 'data' and 'errors' members",
+      detail: "https://jsonapi.org/format/#document-top-level"
   end
 
   defp deserialize_data(%{"data" => resources}) when is_list(resources),
@@ -122,16 +122,16 @@ defmodule JSONAPIPlug.Document do
 
   defp deserialize_included(%{"included" => included})
        when is_list(included) do
-    raise InvalidDocument,
-      message: "Document 'included' cannot be present if 'data' isn't also present",
-      reference: "https://jsonapi.org/format/#document-top-level"
+    raise InvalidRequest,
+      title: "Document 'included' cannot be present if 'data' isn't also present",
+      detail: "https://jsonapi.org/format/#document-top-level"
   end
 
   defp deserialize_included(%{"included" => included})
        when not is_nil(included) do
-    raise InvalidDocument,
-      message: "Document 'included' must be a list",
-      reference: "https://jsonapi.org/format/#document-top-level"
+    raise InvalidRequest,
+      title: "Document 'included' must be a list",
+      detail: "https://jsonapi.org/format/#document-top-level"
   end
 
   defp deserialize_included(_data), do: nil
@@ -150,9 +150,9 @@ defmodule JSONAPIPlug.Document do
   defp deserialize_meta(%{"meta" => meta}) when is_map(meta), do: meta
 
   defp deserialize_meta(%{"meta" => meta}) when not is_nil(meta) do
-    raise InvalidDocument,
-      message: "Document 'meta' must be an object",
-      reference: "https://jsonapi.org/format/#document-meta"
+    raise InvalidRequest,
+      title: "Document 'meta' must be an object",
+      detail: "https://jsonapi.org/format/#document-meta"
   end
 
   defp deserialize_meta(_data), do: nil
@@ -185,9 +185,9 @@ defmodule JSONAPIPlug.Document do
 
   defp serialize_errors(errors)
        when not is_nil(errors) and not is_list(errors) do
-    raise InvalidDocument,
-      message: "Document 'errors' must be a list",
-      reference: "https://jsonapi.org/format/#document-top-level"
+    raise InvalidRequest,
+      title: "Document 'errors' must be a list",
+      detail: "https://jsonapi.org/format/#document-top-level"
   end
 
   defp serialize_errors(errors) when is_list(errors),
@@ -197,9 +197,9 @@ defmodule JSONAPIPlug.Document do
 
   defp serialize_included(included)
        when not is_nil(included) and not is_list(included) do
-    raise InvalidDocument,
-      message: "Document 'included' must be a list resource objects",
-      reference: "https://jsonapi.org/format/#document-top-level"
+    raise InvalidRequest,
+      title: "Document 'included' must be a list resource objects",
+      detail: "https://jsonapi.org/format/#document-top-level"
   end
 
   defp serialize_included(included) when is_list(included),
@@ -208,18 +208,18 @@ defmodule JSONAPIPlug.Document do
   defp serialize_included(nil), do: nil
 
   defp serialize_meta(meta) when not is_nil(meta) and not is_map(meta) do
-    raise InvalidDocument,
-      message: "Document 'meta' must be a map",
-      reference: "https://jsonapi.org/format/#document-top-level"
+    raise InvalidRequest,
+      title: "Document 'meta' must be a map",
+      detail: "https://jsonapi.org/format/#document-top-level"
   end
 
   defp serialize_meta(meta), do: meta
 
   defp validate_document(%__MODULE__{data: data, errors: errors})
        when not is_nil(data) and not is_nil(errors) do
-    raise InvalidDocument,
-      message: "Document cannot contain both 'data' and 'errors' members",
-      reference: "https://jsonapi.org/format/#document-top-level"
+    raise InvalidRequest,
+      title: "Document cannot contain both 'data' and 'errors' members",
+      detail: "https://jsonapi.org/format/#document-top-level"
   end
 
   defp validate_document(document), do: document
@@ -229,6 +229,7 @@ defimpl Jason.Encoder,
   for: [
     JSONAPIPlug.Document,
     JSONAPIPlug.Document.ErrorObject,
+    JSONAPIPlug.Document.ErrorObject.Source,
     JSONAPIPlug.Document.JSONAPIObject,
     JSONAPIPlug.Document.LinkObject,
     JSONAPIPlug.Document.RelationshipObject,
