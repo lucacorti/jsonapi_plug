@@ -5,6 +5,9 @@ defmodule JSONAPIPlug.Plug do
   This plug handles the specification defined `JSON:API` request body and query parameters
   (`fields`, `filter`, `include`, `page` and `sort`).
 
+  `POST` and `PATCH` are treated as resource writes and require a single resource object.
+  For `PATCH`, if the router provides `path_params["id"]`, it must match the resource object's ID.
+
   ## Usage
 
   Add this plug to your plug pipeline/controller like this:
@@ -146,7 +149,7 @@ defmodule JSONAPIPlug.Plug do
         conn,
         %{kind: :error, reason: %Exceptions.InvalidDocument{} = exception, stack: _stack}
       ) do
-    send_error(conn, :bad_request, %Document.ErrorObject{
+    send_error(conn, exception.status, %Document.ErrorObject{
       detail: "#{exception.message}. See #{exception.reference} for more information."
     })
   end
