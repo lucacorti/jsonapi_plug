@@ -113,6 +113,7 @@ defmodule JSONAPIPlug.Normalizer do
     case {jsonapi_plug.config[:client_generated_ids], resource_object.id} do
       {true, nil} ->
         raise InvalidRequest,
+          status: :forbidden,
           title: "Resource ID not received in request and API requires Client-Generated IDs",
           detail: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
 
@@ -128,6 +129,7 @@ defmodule JSONAPIPlug.Normalizer do
 
       {false, _id} ->
         raise InvalidRequest,
+          status: :forbidden,
           title: "Resource ID received in request and API forbids Client-Generated IDs",
           detail: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
     end
