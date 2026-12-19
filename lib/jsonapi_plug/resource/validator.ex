@@ -64,23 +64,25 @@ defimpl JSONAPIPlug.Resource.Validator, for: Any do
       {:error, errors} ->
         {
           :error,
-          Zoi.treefy_errors(errors)
-          |> Enum.flat_map(fn {attribute, messages} ->
-            Enum.map(messages, fn message ->
-              %ErrorObject{
-                status: :unprocessable_content,
-                title: message,
-                detail: message,
-                source: %ErrorObject.Source{
-                  pointer: format_pointer(resource, attribute, jsonapi_plug.config[:case])
-                }
+          Enum.map(errors, fn %Zoi.Error{} = error ->
+            %ErrorObject{
+              status: :unprocessable_content,
+              title: error.message,
+              detail: error.message,
+              source: %ErrorObject.Source{
+                pointer: format_pointer(resource, error.path, jsonapi_plug.config[:case])
               }
-            end)
+            }
           end)
         }
     end
   end
 
-  defp format_pointer(resource, attribute, case),
-    do: "/data/attributes/" <> Resource.recase_field(resource, attribute, case)
+  defp format_pointer(resource, [attribute | path], case),
+    do:
+      "/data/attributes/" <>
+        Resource.recase_field(resource, attribute, case) <> format_pointer_path(path)
+
+  defp format_pointer_path([]), do: ""
+  defp format_pointer_path(path), do: "/" <> Enum.join(path, "/")
 end

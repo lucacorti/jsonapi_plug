@@ -162,6 +162,26 @@ defmodule JSONAPIPlug.PlugTest do
       assert %{"top_posts" => [], "id" => "1"} == params
     end
 
+    test "rejects missing resource attributes" do
+      assert_raise InvalidRequest, fn ->
+        conn(
+          :post,
+          "/",
+          Jason.encode!(%{
+            "data" => %{
+              "id" => "1",
+              "type" => "user",
+              "attributes" => %{}
+            }
+          })
+        )
+        |> put_req_header("content-type", JSONAPIPlug.mime_type())
+        |> put_req_header("accept", JSONAPIPlug.mime_type())
+        |> UserResourcePlug.call([])
+        |> IO.inspect()
+      end
+    end
+
     test "converts to many relationship" do
       assert %Conn{private: %{jsonapi_plug: %JSONAPIPlug{params: params}}} =
                conn(
