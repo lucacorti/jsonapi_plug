@@ -178,7 +178,6 @@ defmodule JSONAPIPlug.PlugTest do
         |> put_req_header("content-type", JSONAPIPlug.mime_type())
         |> put_req_header("accept", JSONAPIPlug.mime_type())
         |> UserResourcePlug.call([])
-        |> IO.inspect()
       end
     end
 
