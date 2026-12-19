@@ -179,7 +179,7 @@ defimpl JSONAPIPlug.Resource, for: Any do
 
     field_option = generate_field_option(options)
     recase_field = generate_recase_field(attributes, relationships)
-    schema = generate_schema(options)
+    schema = generate_schema(attributes, options)
 
     quote do
       defimpl JSONAPIPlug.Resource, for: unquote(module) do
@@ -232,7 +232,7 @@ defimpl JSONAPIPlug.Resource, for: Any do
       Enum.map(field_options, fn {field_option, value} ->
         quote do
           def field_option(_resource, unquote(field_name), unquote(field_option)),
-            do: unquote(value)
+            do: unquote(Macro.escape(value))
         end
       end)
     end)
@@ -255,22 +255,10 @@ defimpl JSONAPIPlug.Resource, for: Any do
     end)
   end
 
-  def generate_schema(options) do
-    %{
-      "type" => "object",
-      "required" =>
-        Enum.reduce(options[:attributes], [], fn {attribute, options}, required ->
-          (options[:required] && [to_string(options[:name] || attribute) | required]) || required
-        end),
-      "properties" =>
-        Enum.into(options[:attributes], %{}, fn {attribute, options} ->
-          {
-            to_string(options[:name] || attribute),
-            %{"type" => to_string(options[:type] || :string)}
-          }
-        end)
-    }
-    |> JSV.build!(atoms: false)
+  def generate_schema(attributes, options) do
+    Enum.filter(attributes, &options[:attributes][&1][:deserialize])
+    |> Enum.into(%{}, &{to_string(&1), options[:attributes][&1][:schema]})
+    |> Zoi.map()
     |> Macro.escape()
   end
 

@@ -26,7 +26,7 @@ defprotocol JSONAPIPlug.Resource.Validator do
   Returns `:ok` if the resource is valid, or `{:error, [ErrorObject.t()]}` if it is invalid.
   """
   @spec validate(Resource.t(), ResourceObject.attributes(), Conn.t()) ::
-          :ok | {:error, [ErrorObject.t()]}
+          {:ok, ResourceObject.attributes()} | {:error, [ErrorObject.t()]}
   def validate(resource, attributes, conn)
 end
 
@@ -35,26 +35,45 @@ defimpl JSONAPIPlug.Resource.Validator, for: Any do
   alias JSONAPIPlug.Resource
   alias Plug.Conn
 
-  def validate(_resource, _attributes, %Conn{method: "PATCH"}), do: :ok
+  def validate(resource, attributes, %Conn{method: "PATCH"} = conn) do
+    Resource.schema(resource)
+    |> Zoi.Schema.traverse(fn
+      node, [_attribute] -> node |> Zoi.optional()
+      node, _path -> node
+    end)
+    |> do_validate(resource, attributes, conn)
+  end
 
-  def validate(resource, attributes, %Conn{private: %{jsonapi_plug: jsonapi_plug}}) do
-    case JSV.validate(attributes, Resource.schema(resource), cast: false) do
-      {:ok, _data} ->
-        :ok
+  def validate(resource, attributes, conn) do
+    Resource.schema(resource)
+    |> do_validate(resource, attributes, conn)
+  end
 
-      {:error, error} ->
-        jsv_error = JSV.normalize_error(error)
-        case = jsonapi_plug.config[:case]
+  defp do_validate(nil, _resource, _attributes, _conn), do: :ok
 
+  defp do_validate(
+         schema,
+         resource,
+         attributes,
+         %Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}}
+       ) do
+    case Zoi.parse(schema, attributes) do
+      {:ok, attributes} ->
+        {:ok, attributes}
+
+      {:error, errors} ->
         {
           :error,
-          Enum.flat_map(jsv_error.details, fn detail ->
-            Enum.map(detail.errors, fn error ->
+          Zoi.treefy_errors(errors)
+          |> Enum.flat_map(fn {attribute, messages} ->
+            Enum.map(messages, fn message ->
               %ErrorObject{
-                status: "422",
-                title: error.message,
-                detail: error.message,
-                source: %{pointer: format_pointer(resource, detail.instanceLocation, case)}
+                status: :unprocessable_content,
+                title: message,
+                detail: message,
+                source: %ErrorObject.Source{
+                  pointer: format_pointer(resource, attribute, jsonapi_plug.config[:case])
+                }
               }
             end)
           end)
@@ -62,8 +81,6 @@ defimpl JSONAPIPlug.Resource.Validator, for: Any do
     end
   end
 
-  defp format_pointer(resource, "#/" <> rest, case),
-    do: "/data/attributes/" <> Resource.recase_field(resource, rest, case)
-
-  defp format_pointer(_resource, "#" <> rest, _case), do: "/" <> rest
+  defp format_pointer(resource, attribute, case),
+    do: "/data/attributes/" <> Resource.recase_field(resource, attribute, case)
 end

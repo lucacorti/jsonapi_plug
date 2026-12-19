@@ -40,12 +40,12 @@ defmodule JSONAPIPlug.TestSupport.Resources do
       JSONAPIPlug.Resource,
       type: "user",
       attributes: [
-        age: [type: :number],
-        first_name: nil,
-        last_name: nil,
-        full_name: [deserialize: false],
-        username: nil,
-        password: nil
+        age: [schema: Zoi.integer() |> Zoi.positive()],
+        first_name: [schema: Zoi.string()],
+        last_name: [schema: Zoi.string()],
+        full_name: [deserialize: false, schema: Zoi.string()],
+        username: [schema: Zoi.string()],
+        password: [schema: Zoi.string()]
       ],
       relationships: [
         company: [resource: Company],
@@ -95,7 +95,7 @@ defmodule JSONAPIPlug.TestSupport.Resources do
         first_character: [deserialize: false],
         second_character: [deserialize: false],
         full_description: nil,
-        inserted_at: nil
+        inserted_at: [deserialize: false]
       ],
       relationships: [
         author: [resource: User],

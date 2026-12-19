@@ -23,7 +23,12 @@ defmodule JSONAPIPlug.PlugTest do
                  :post,
                  "/",
                  Jason.encode!(%{
-                   "data" => %{"type" => "car", "attributes" => %{}},
+                   "data" => %{
+                     "type" => "car",
+                     "attributes" => %{
+                       "model" => "Cabrio"
+                     }
+                   },
                    "some-nonsense" => "yup"
                  })
                )
@@ -166,8 +171,11 @@ defmodule JSONAPIPlug.PlugTest do
                    "data" => %{
                      "type" => "user",
                      "attributes" => %{
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
                        "age" => 42,
-                       "firstName" => "pippo"
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "topPosts" => %{
@@ -185,7 +193,7 @@ defmodule JSONAPIPlug.PlugTest do
                |> UserResourcePlug.call([])
 
       assert params["age"] == 42
-      assert params["first_name"] == "pippo"
+      assert params["first_name"] == "Jerome"
       assert get_in(params, ["top_posts", Access.at(0), "id"]) == "2"
       assert get_in(params, ["top_posts", Access.at(1), "id"]) == "3"
     end
@@ -199,7 +207,11 @@ defmodule JSONAPIPlug.PlugTest do
                    "data" => %{
                      "type" => "user",
                      "attributes" => %{
-                       "foo-bar" => true
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
+                       "age" => 40,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "baz" => %{
@@ -227,7 +239,10 @@ defmodule JSONAPIPlug.PlugTest do
                      "type" => "user",
                      "attributes" => %{
                        "firstName" => "Jerome",
-                       "lastName" => "Finch"
+                       "lastName" => "Finch",
+                       "age" => 40,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "company" => %{
@@ -265,7 +280,10 @@ defmodule JSONAPIPlug.PlugTest do
                      "type" => "user",
                      "attributes" => %{
                        "firstName" => "Jerome",
-                       "lastName" => "Finch"
+                       "lastName" => "Finch",
+                       "age" => 42,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "company" => %{
@@ -301,7 +319,11 @@ defmodule JSONAPIPlug.PlugTest do
                    "data" => %{
                      "type" => "user",
                      "attributes" => %{
-                       "firstName" => "Jerome"
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
+                       "age" => 42,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "company" => %{
@@ -339,7 +361,8 @@ defmodule JSONAPIPlug.PlugTest do
                        "attributes" => %{
                          "title" => "Wild Bill",
                          "body" => "A wild cowboy.",
-                         "text" => "His rebel life."
+                         "text" => "His rebel life.",
+                         "fullDescription" => "What a rebel."
                        },
                        "lid" => "1",
                        "type" => "my-type"
@@ -348,7 +371,8 @@ defmodule JSONAPIPlug.PlugTest do
                        "attributes" => %{
                          "title" => "Naughty Sean",
                          "body" => "A petty criminal.",
-                         "text" => "His dangerous life."
+                         "text" => "His dangerous life.",
+                         "fullDescription" => "What a danger."
                        },
                        "lid" => "2",
                        "type" => "my-type"
@@ -357,7 +381,8 @@ defmodule JSONAPIPlug.PlugTest do
                        "attributes" => %{
                          "title" => "Cool Vaughn",
                          "body" => "A chill dude.",
-                         "text" => "His laid back life."
+                         "text" => "His laid back life.",
+                         "fullDescription" => "What a chill life."
                        },
                        "lid" => "3",
                        "type" => "my-type"
@@ -390,26 +415,16 @@ defmodule JSONAPIPlug.PlugTest do
                  Jason.encode!(%{
                    "data" => %{
                      "type" => "user",
-                     "attributes" => nil
+                     "attributes" => %{
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
+                       "age" => 42,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
+                     }
                    },
                    "relationships" => nil,
                    "included" => nil
-                 })
-               )
-               |> put_req_header("content-type", JSONAPIPlug.mime_type())
-               |> put_req_header("accept", JSONAPIPlug.mime_type())
-               |> UserResourcePlug.call([])
-    end
-
-    test "processes empty attributes" do
-      assert %Conn{private: %{jsonapi_plug: %JSONAPIPlug{}}} =
-               conn(
-                 :post,
-                 "/",
-                 Jason.encode!(%{
-                   "data" => %{
-                     "type" => "user"
-                   }
                  })
                )
                |> put_req_header("content-type", JSONAPIPlug.mime_type())
@@ -428,7 +443,11 @@ defmodule JSONAPIPlug.PlugTest do
             "id" => "1",
             "type" => "user",
             "attributes" => %{
-              "firstName" => "Jerome"
+              "firstName" => "Jerome",
+              "lastName" => "Finch",
+              "age" => 42,
+              "username" => "jfinch",
+              "password" => "cheesecake123"
             }
           }
         })
@@ -448,7 +467,11 @@ defmodule JSONAPIPlug.PlugTest do
                  "data" => %{
                    "type" => "user",
                    "attributes" => %{
-                     "firstName" => "Jerome"
+                     "firstName" => "Jerome",
+                     "lastName" => "Finch",
+                     "age" => 42,
+                     "username" => "jfinch",
+                     "password" => "cheesecake123"
                    },
                    "relationships" => %{
                      "company" => %{
@@ -477,7 +500,11 @@ defmodule JSONAPIPlug.PlugTest do
           "data" => %{
             "type" => "user",
             "attributes" => %{
-              "firstName" => "Jerome"
+              "firstName" => "Jerome",
+              "lastName" => "Finch",
+              "age" => 42,
+              "username" => "jfinch",
+              "password" => "cheesecake123"
             },
             "relationships" => %{
               "company" => %{
@@ -515,7 +542,11 @@ defmodule JSONAPIPlug.PlugTest do
                    "id" => "1",
                    "type" => "user",
                    "attributes" => %{
-                     "firstName" => "Jerome"
+                     "firstName" => "Jerome",
+                     "lastName" => "Finch",
+                     "age" => 42,
+                     "username" => "jfinch",
+                     "password" => "cheesecake123"
                    },
                    "relationships" => %{
                      "company" => %{

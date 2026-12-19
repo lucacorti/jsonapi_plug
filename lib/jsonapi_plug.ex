@@ -201,15 +201,10 @@ defmodule JSONAPIPlug do
       type: :boolean,
       default: true
     ],
-    required: [
-      doc: "Attribute is required.",
-      type: :boolean,
-      default: false
-    ],
-    type: [
-      doc: "Attribute type",
-      type: {:in, [:string, :number]},
-      default: :string
+    schema: [
+      doc: "Attribute schema",
+      type: :any,
+      default: Zoi.any()
     ]
   ]
 

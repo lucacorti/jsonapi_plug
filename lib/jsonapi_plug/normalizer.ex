@@ -83,9 +83,9 @@ defmodule JSONAPIPlug.Normalizer do
          %Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn
        ) do
     jsonapi_plug.config[:normalizer].resource_params()
-    |> denormalize_id(resource_object, resource, conn)
     |> denormalize_attributes(resource_object, resource, conn)
     |> denormalize_relationships(resource_object, document, resource, conn)
+    |> denormalize_id(resource_object, resource, conn)
   end
 
   defp denormalize_id(
@@ -146,13 +146,14 @@ defmodule JSONAPIPlug.Normalizer do
       )
 
     case Validator.validate(resource, params, conn) do
-      :ok ->
-        params
+      {:ok, attributes} ->
+        attributes
 
       {:error, errors} ->
         raise InvalidRequest,
           status: :unprocessable_content,
-          message: "Resource '#{Resource.type(resource)}' is invalid.",
+          title: "Resource '#{Resource.type(resource)}' is invalid.",
+          detail: "Errors while validating resource attributes",
           errors: errors
     end
   end
