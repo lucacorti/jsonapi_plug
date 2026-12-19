@@ -43,9 +43,9 @@ defmodule JSONAPIPlug.Document.ResourceIdentifierObject do
 
   defp deserialize_type(%{"type" => type}) when is_binary(type) and byte_size(type) > 0, do: type
 
-  defp deserialize_type(type) do
+  defp deserialize_type(_data) do
     raise InvalidDocument,
-      message: "Resource Identifier object type (#{type}) is invalid",
+      message: "Resource identifier requires a non-empty string type",
       reference: "https://jsonapi.org/format/#document-resource-objects"
   end
 end

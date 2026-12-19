@@ -107,9 +107,20 @@ defmodule JSONAPIPlug.API do
       doc: "Scheme used for link generation instead of deriving it from the connection.",
       type: {:in, [:http, :https]}
     ],
+    extensions: [
+      doc:
+        "List of JSON:API extension URIs implemented by this API and available for negotiation.",
+      type: {:list, :string},
+      default: []
+    ],
+    profiles: [
+      doc: "List of JSON:API profile URIs implemented by this API and available for negotiation.",
+      type: {:list, :string},
+      default: []
+    ],
     version: [
       doc: "`JSON:API` version advertised in the document",
-      type: {:in, [:"1.0"]},
+      type: {:in, [:"1.0", :"1.1"]},
       default: :"1.0"
     ]
   ]

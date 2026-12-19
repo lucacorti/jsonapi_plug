@@ -33,11 +33,11 @@ defmodule JSONAPIPlug.Normalizer do
 
   alias JSONAPIPlug.{
     Document,
+    Document.JSONAPIObject,
     Document.RelationshipObject,
     Document.ResourceIdentifierObject,
     Document.ResourceObject,
     Exceptions.InvalidDocument,
-    Pagination,
     Resource,
     Resource.Attribute,
     Resource.Links,
@@ -115,7 +115,7 @@ defmodule JSONAPIPlug.Normalizer do
       {true, nil} ->
         raise InvalidDocument,
           message: "Resource ID not received in request and API requires Client-Generated IDs",
-          reference: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
+          reference: "https://jsonapi.org/format/#crud-creating-client-ids"
 
       {true, id} ->
         jsonapi_plug.config[:normalizer].denormalize_attribute(
@@ -130,7 +130,8 @@ defmodule JSONAPIPlug.Normalizer do
       {false, _id} ->
         raise InvalidDocument,
           message: "Resource ID received in request and API forbids Client-Generated IDs",
-          reference: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
+          status: :forbidden,
+          reference: "https://jsonapi.org/format/#crud-creating-client-ids"
     end
   end
 
@@ -299,20 +300,52 @@ defmodule JSONAPIPlug.Normalizer do
           Resource.options()
         ) ::
           Document.t() | no_return()
-  def normalize(conn, resource_or_resources, links, meta, options) do
+  def normalize(
+        %Conn{private: %{jsonapi_plug: %JSONAPIPlug{}}} = conn,
+        resource_or_resources,
+        links,
+        meta,
+        options
+      ) do
+    data = normalize_data(conn, resource_or_resources, options)
+    included = normalize_included(%{}, conn, resource_or_resources, options)
+    {data, remaining} = merge_primary_resources(data, included)
+
     %Document{
+      jsonapi: normalize_jsonapi(conn),
       meta: meta,
-      data: normalize_data(conn, resource_or_resources, options),
+      data: data,
+      data_present?: true,
       links: normalize_links(conn, resource_or_resources, links || %{}, options),
-      included:
-        normalize_included(%{}, conn, resource_or_resources, options)
-        |> Map.values()
+      included: Map.values(remaining)
     }
   end
 
+  defp merge_primary_resources(data, included) when map_size(included) == 0,
+    do: {data, included}
+
+  defp merge_primary_resources(data, included) when is_list(data),
+    do: Enum.map_reduce(data, included, &merge_primary_resources/2)
+
+  defp merge_primary_resources(nil, included), do: {nil, included}
+
+  defp merge_primary_resources(resource, included) do
+    case Map.pop(included, resource_key(resource)) do
+      {nil, included} -> {resource, included}
+      {related, included} -> {merge_resource_objects(resource, related), included}
+    end
+  end
+
+  defp resource_key(%ResourceObject{} = resource),
+    do: {resource.type, resource.id || resource.lid}
+
   defp put_included(included, %ResourceObject{} = resource_object) do
-    key = {resource_object.type, resource_object.id || resource_object.lid}
-    Map.update(included, key, resource_object, &merge_resource_objects(&1, resource_object))
+    Map.update(
+      included,
+      resource_key(resource_object),
+      resource_object,
+      &merge_resource_objects(&1, resource_object)
+    )
   end
 
   defp merge_resource_objects(%ResourceObject{} = base, %ResourceObject{} = incoming) do
@@ -345,6 +378,19 @@ defmodule JSONAPIPlug.Normalizer do
   defp merge_relationship(%RelationshipObject{} = base_relationship, %RelationshipObject{}),
     do: base_relationship
 
+  defp normalize_jsonapi(%Conn{private: %{jsonapi_plug: %JSONAPIPlug{config: config}}} = conn) do
+    {extensions, profiles} = conn.private[:jsonapi_representation] || {[], []}
+
+    %JSONAPIObject{
+      version: config[:version] && to_string(config[:version]),
+      ext: nonempty_list(extensions),
+      profile: nonempty_list(profiles)
+    }
+  end
+
+  defp nonempty_list([_ | _] = list), do: list
+  defp nonempty_list(_), do: nil
+
   defp normalize_data(_conn, nil, _options), do: nil
 
   defp normalize_data(conn, resources, options) when is_list(resources),
@@ -358,7 +404,8 @@ defmodule JSONAPIPlug.Normalizer do
       type: Resource.type(resource),
       attributes: normalize_attributes(conn, resource, options),
       relationships: normalize_relationships(conn, resource, options),
-      links: normalize_links(conn, resource, Links.links(resource, conn), options),
+      links:
+        Map.put(Links.links(resource, conn) || %{}, :self, JSONAPIPlug.url_for(resource, conn)),
       meta: Meta.meta(resource, conn)
     }
   end
@@ -396,11 +443,16 @@ defmodule JSONAPIPlug.Normalizer do
          _options
        ) do
     Resource.relationships(resource)
-    |> Enum.filter(&relationship_loaded?(Map.get(resource, &1)))
+    |> requested_fields(resource, conn)
+    |> Enum.filter(fn relationship ->
+      key = Resource.field_option(resource, relationship, :name) || relationship
+      relationship_loaded?(Map.get(resource, key))
+    end)
     |> Enum.into(%{}, fn relationship ->
       key = Resource.field_option(resource, relationship, :name) || relationship
       related_resource = Map.get(resource, key)
       related_many = Resource.field_option(resource, relationship, :many)
+      name = Resource.recase_field(resource, relationship, jsonapi_plug.config[:case])
 
       case {related_many, related_resource} do
         {false, related_resources} when is_list(related_resources) ->
@@ -415,12 +467,17 @@ defmodule JSONAPIPlug.Normalizer do
 
         {_related_many, related_resource} ->
           {
-            Resource.recase_field(resource, relationship, jsonapi_plug.config[:case]),
+            name,
             %RelationshipObject{
               data: normalize_relationship(conn, related_resource),
               meta: Meta.meta(resource, conn),
               links: %{
-                self: JSONAPIPlug.url_for_relationship(resource, conn, Resource.type(resource))
+                self:
+                  JSONAPIPlug.url_for_relationship(
+                    resource,
+                    conn,
+                    URI.encode(name, &URI.char_unreserved?/1)
+                  )
               }
             }
           }
@@ -439,27 +496,28 @@ defmodule JSONAPIPlug.Normalizer do
     }
   end
 
-  defp normalize_links(conn, nil, links, _options),
-    do: Map.merge(links, %{self: JSONAPIPlug.url_for(nil, conn)})
-
-  defp normalize_links(conn, [], links, _options),
-    do: Map.merge(links, %{self: JSONAPIPlug.url_for([], conn)})
-
   defp normalize_links(
-         %Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn,
+         conn,
          resources,
          links,
          options
        )
-       when is_list(resources) do
+       when is_list(resources) and resources != [] do
     links
     |> Map.merge(pagination_links(conn, resources, options))
-    |> Map.put(:self, Pagination.url_for(resources, conn, jsonapi_plug.page))
+    |> Map.put(:self, self_link(conn, resources))
   end
 
-  defp normalize_links(conn, resource, links, _options) do
-    Map.put(links, :self, JSONAPIPlug.url_for(resource, conn))
+  defp normalize_links(conn, resources, links, _options),
+    do: Map.put(links, :self, self_link(conn, resources))
+
+  defp self_link(%Conn{method: method, request_path: path, query_string: query} = conn, resources)
+       when method in ["GET", "HEAD"] do
+    uri = resources |> JSONAPIPlug.url_for(conn) |> URI.parse()
+    to_string(%URI{uri | path: path, query: if(query != "", do: query)})
   end
+
+  defp self_link(conn, resources), do: JSONAPIPlug.url_for(resources, conn)
 
   defp pagination_links(
          %Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn,
@@ -487,7 +545,10 @@ defmodule JSONAPIPlug.Normalizer do
          options
        ) do
     Resource.relationships(resource)
-    |> Enum.filter(&get_in(jsonapi_plug.include, [&1]))
+    |> Enum.filter(fn relationship ->
+      key = Resource.field_option(resource, relationship, :name) || relationship
+      get_in(jsonapi_plug.include, [key])
+    end)
     |> Enum.reduce(
       included,
       &normalize_resource_included(&2, conn, resource, options, &1)
@@ -501,7 +562,8 @@ defmodule JSONAPIPlug.Normalizer do
          options,
          relationship
        ) do
-    related_data = Map.get(resource, relationship)
+    key = Resource.field_option(resource, relationship, :name) || relationship
+    related_data = Map.get(resource, key)
     related_loaded? = relationship_loaded?(related_data)
     related_many = Resource.field_option(resource, relationship, :many)
 
@@ -528,7 +590,7 @@ defmodule JSONAPIPlug.Normalizer do
         included
     end
     |> normalize_included(
-      update_in(conn.private.jsonapi_plug.include, & &1[relationship]),
+      update_in(conn.private.jsonapi_plug.include, & &1[key]),
       related_data,
       options
     )

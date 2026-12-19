@@ -70,13 +70,14 @@ defmodule JSONAPIPlug.Document do
   """
   @type t :: %__MODULE__{
           data: Resource.t() | [Resource.t()] | nil,
+          data_present?: boolean(),
           errors: errors() | nil,
           included: included() | nil,
           jsonapi: jsonapi() | nil,
           links: links() | nil,
           meta: meta() | nil
         }
-  defstruct [:data, :errors, :included, :jsonapi, :links, :meta]
+  defstruct [:data, :errors, :included, :jsonapi, :links, :meta, data_present?: false]
 
   @doc """
   Deserialize JSON:API Document
@@ -88,6 +89,7 @@ defmodule JSONAPIPlug.Document do
   def deserialize(data) do
     %__MODULE__{
       data: deserialize_data(data),
+      data_present?: Map.has_key?(data, "data"),
       errors: deserialize_errors(data),
       included: deserialize_included(data),
       jsonapi: deserialize_jsonapi(data),
@@ -147,7 +149,8 @@ defmodule JSONAPIPlug.Document do
 
   defp deserialize_links(_data), do: nil
 
-  defp deserialize_meta(%{"meta" => meta}) when is_map(meta), do: meta
+  defp deserialize_meta(%{"meta" => meta}) when is_map(meta),
+    do: Map.reject(meta, fn {key, _value} -> String.starts_with?(key, "@") end)
 
   defp deserialize_meta(%{"meta" => meta}) when not is_nil(meta) do
     raise InvalidDocument,
@@ -215,10 +218,17 @@ defmodule JSONAPIPlug.Document do
 
   defp serialize_meta(meta), do: meta
 
-  defp validate_document(%__MODULE__{data: data, errors: errors})
-       when not is_nil(data) and not is_nil(errors) do
+  defp validate_document(%__MODULE__{data: data, data_present?: present?, errors: errors})
+       when (present? or not is_nil(data)) and not is_nil(errors) do
     raise InvalidDocument,
       message: "Document cannot contain both 'data' and 'errors' members",
+      reference: "https://jsonapi.org/format/#document-top-level"
+  end
+
+  defp validate_document(%__MODULE__{data: nil, data_present?: false, included: included})
+       when not is_nil(included) do
+    raise InvalidDocument,
+      message: "Document 'included' cannot be present if 'data' isn't also present",
       reference: "https://jsonapi.org/format/#document-top-level"
   end
 
@@ -236,13 +246,17 @@ defimpl Jason.Encoder,
     JSONAPIPlug.Document.ResourceObject
   ] do
   def encode(document, options) do
-    document
-    |> Map.from_struct()
-    |> Enum.reduce(%{}, fn
-      {_key, nil}, data -> data
-      {_key, %{} = map}, data when map_size(map) == 0 -> data
-      {key, value}, data -> Map.put(data, key, value)
-    end)
-    |> Jason.Encode.map(options)
+    {data, present?} =
+      document
+      |> Map.from_struct()
+      |> Enum.reduce({%{}, false}, fn
+        {:data_present?, present?}, {data, _} -> {data, present?}
+        {_key, nil}, acc -> acc
+        {key, %{} = map}, acc when key != :meta and map_size(map) == 0 -> acc
+        {key, value}, {data, present?} -> {Map.put(data, key, value), present?}
+      end)
+
+    data = if present?, do: Map.put_new(data, :data, nil), else: data
+    Jason.Encode.map(data, options)
   end
 end

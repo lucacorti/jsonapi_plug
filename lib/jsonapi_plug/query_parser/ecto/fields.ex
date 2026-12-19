@@ -1,10 +1,6 @@
 defmodule JSONAPIPlug.QueryParser.Ecto.Fields do
   @moduledoc """
-  JSON:API 'fields' query parameter parser implementation for Ecto
-
-  Expects `include` parameter to in the [JSON:API fields](https://jsonapi.org/format/#fetching-sparse-fieldsets)
-  format and converts the specification format to a map of fields list format for ease of
-  use with `select` option to `Ecto.Repo` functions.
+  Parses JSON:API sparse fieldsets into a map of attributes and relationships by resource type.
   """
 
   alias JSONAPIPlug.{Exceptions.InvalidQuery, QueryParser, Resource}
@@ -15,69 +11,54 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Fields do
   def parse(_jsonapi_plug, nil), do: %{}
 
   def parse(%JSONAPIPlug{resource: resource}, fields) when is_map(fields) do
-    Enum.reduce(fields, %{}, fn {type, value}, validated_fields ->
-      valid_fields =
-        resource
-        |> attributes_for_type(type)
-        |> Enum.into(MapSet.new())
+    Map.new(fields, fn {type, value} ->
+      valid_fields = fields_for_type(resource, type)
+      unless is_binary(value), do: invalid(resource, fields)
 
-      requested_fields =
-        try do
-          value
-          |> String.split(",", trim: true)
-          |> MapSet.new(&String.to_existing_atom(JSONAPIPlug.recase(&1, :underscore)))
-        rescue
-          ArgumentError ->
-            reraise InvalidQuery.exception(
-                      type: Resource.type(resource),
-                      param: "fields",
-                      value: inspect(fields)
-                    ),
-                    __STACKTRACE__
-        end
+      names = if value == "", do: [], else: String.split(value, ",")
+      requested = Enum.map(names, &Map.get(valid_fields, JSONAPIPlug.recase(&1, :underscore)))
+      if nil in requested, do: invalid(resource, fields)
 
-      size = MapSet.size(requested_fields)
-
-      case MapSet.subset?(requested_fields, valid_fields) do
-        false when size > 0 ->
-          raise InvalidQuery,
-            type: Resource.type(resource),
-            param: "fields",
-            value: inspect(fields)
-
-        _ ->
-          Map.put(validated_fields, type, MapSet.to_list(requested_fields))
-      end
+      {type, Enum.uniq(requested)}
     end)
   end
 
-  def parse(%JSONAPIPlug{resource: resource}, fields) do
-    raise InvalidQuery, type: Resource.type(resource), param: "fields", value: inspect(fields)
-  end
+  def parse(%JSONAPIPlug{resource: resource}, fields), do: invalid(resource, fields)
 
-  defp attributes_for_type(resource, type) do
-    if Resource.type(resource) == type do
-      Resource.attributes(resource)
-    else
-      case resource_for_related_type(resource, type) do
-        nil ->
-          raise InvalidQuery, type: Resource.type(resource), param: "fields", value: type
+  defp fields_for_type(resource, type) do
+    case find_type([resource], type, MapSet.new()) do
+      nil ->
+        raise InvalidQuery, type: Resource.type(resource), param: "fields", value: type
 
-        related_resource ->
-          Resource.attributes(related_resource)
-      end
+      matching ->
+        Map.new(
+          Resource.attributes(matching) ++ Resource.relationships(matching),
+          &{to_string(&1), &1}
+        )
     end
   end
 
-  defp resource_for_related_type(resource, type) do
-    Resource.relationships(resource)
-    |> Enum.find_value(fn relationship ->
-      related_resource_module = Resource.field_option(resource, relationship, :resource)
+  defp find_type([], _type, _seen), do: nil
 
-      if not is_nil(related_resource_module) do
-        related_resource = struct(related_resource_module)
-        Resource.type(related_resource) == type && related_resource
-      end
-    end)
+  defp find_type([resource | rest], type, seen) do
+    cond do
+      Resource.type(resource) == type ->
+        resource
+
+      MapSet.member?(seen, resource.__struct__) ->
+        find_type(rest, type, seen)
+
+      true ->
+        related =
+          for relationship <- Resource.relationships(resource),
+              module = Resource.field_option(resource, relationship, :resource),
+              do: struct(module)
+
+        find_type(related ++ rest, type, MapSet.put(seen, resource.__struct__))
+    end
   end
+
+  defp invalid(resource, fields),
+    do:
+      raise(InvalidQuery, type: Resource.type(resource), param: "fields", value: inspect(fields))
 end

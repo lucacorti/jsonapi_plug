@@ -5,14 +5,18 @@ defmodule JSONAPIPlug.Exceptions do
     @moduledoc """
     Defines a generic exception for when an invalid document is received.
     """
-    defexception message: nil, reference: nil
+    defexception message: nil, reference: nil, status: :bad_request
 
     @spec exception(keyword()) :: Exception.t()
     def exception(options) do
       message = Keyword.fetch!(options, :message)
       reference = Keyword.fetch!(options, :reference)
 
-      %__MODULE__{message: message, reference: reference}
+      %__MODULE__{
+        message: message,
+        reference: reference,
+        status: options[:status] || :bad_request
+      }
     end
   end
 
