@@ -4,7 +4,7 @@ defmodule JSONAPIPlug.PlugTest do
   import Plug.Conn
   import Plug.Test
 
-  alias JSONAPIPlug.Exceptions.{InvalidDocument, InvalidQuery}
+  alias JSONAPIPlug.Exceptions.InvalidRequest
   alias JSONAPIPlug.TestSupport.Plugs.{CarResourcePlug, PostResourcePlug, UserResourcePlug}
   alias Plug.Conn
 
@@ -23,7 +23,12 @@ defmodule JSONAPIPlug.PlugTest do
                  :post,
                  "/",
                  Jason.encode!(%{
-                   "data" => %{"type" => "car", "attributes" => %{}},
+                   "data" => %{
+                     "type" => "car",
+                     "attributes" => %{
+                       "model" => "Cabrio"
+                     }
+                   },
                    "some-nonsense" => "yup"
                  })
                )
@@ -157,6 +162,25 @@ defmodule JSONAPIPlug.PlugTest do
       assert %{"top_posts" => [], "id" => "1"} == params
     end
 
+    test "rejects missing resource attributes" do
+      assert_raise InvalidRequest, fn ->
+        conn(
+          :post,
+          "/",
+          Jason.encode!(%{
+            "data" => %{
+              "id" => "1",
+              "type" => "user",
+              "attributes" => %{}
+            }
+          })
+        )
+        |> put_req_header("content-type", JSONAPIPlug.mime_type())
+        |> put_req_header("accept", JSONAPIPlug.mime_type())
+        |> UserResourcePlug.call([])
+      end
+    end
+
     test "converts to many relationship" do
       assert %Conn{private: %{jsonapi_plug: %JSONAPIPlug{params: params}}} =
                conn(
@@ -166,8 +190,11 @@ defmodule JSONAPIPlug.PlugTest do
                    "data" => %{
                      "type" => "user",
                      "attributes" => %{
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
                        "age" => 42,
-                       "firstName" => "pippo"
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "topPosts" => %{
@@ -185,7 +212,7 @@ defmodule JSONAPIPlug.PlugTest do
                |> UserResourcePlug.call([])
 
       assert params["age"] == 42
-      assert params["first_name"] == "pippo"
+      assert params["first_name"] == "Jerome"
       assert get_in(params, ["top_posts", Access.at(0), "id"]) == "2"
       assert get_in(params, ["top_posts", Access.at(1), "id"]) == "3"
     end
@@ -199,7 +226,11 @@ defmodule JSONAPIPlug.PlugTest do
                    "data" => %{
                      "type" => "user",
                      "attributes" => %{
-                       "foo-bar" => true
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
+                       "age" => 40,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "baz" => %{
@@ -226,7 +257,11 @@ defmodule JSONAPIPlug.PlugTest do
                    "data" => %{
                      "type" => "user",
                      "attributes" => %{
-                       "firstName" => "Jerome"
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
+                       "age" => 40,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "company" => %{
@@ -263,7 +298,11 @@ defmodule JSONAPIPlug.PlugTest do
                      "lid" => "1",
                      "type" => "user",
                      "attributes" => %{
-                       "firstName" => "Jerome"
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
+                       "age" => 42,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "company" => %{
@@ -299,7 +338,11 @@ defmodule JSONAPIPlug.PlugTest do
                    "data" => %{
                      "type" => "user",
                      "attributes" => %{
-                       "firstName" => "Jerome"
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
+                       "age" => 42,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
                      },
                      "relationships" => %{
                        "company" => %{
@@ -337,7 +380,8 @@ defmodule JSONAPIPlug.PlugTest do
                        "attributes" => %{
                          "title" => "Wild Bill",
                          "body" => "A wild cowboy.",
-                         "text" => "His rebel life."
+                         "text" => "His rebel life.",
+                         "fullDescription" => "What a rebel."
                        },
                        "lid" => "1",
                        "type" => "my-type"
@@ -346,7 +390,8 @@ defmodule JSONAPIPlug.PlugTest do
                        "attributes" => %{
                          "title" => "Naughty Sean",
                          "body" => "A petty criminal.",
-                         "text" => "His dangerous life."
+                         "text" => "His dangerous life.",
+                         "fullDescription" => "What a danger."
                        },
                        "lid" => "2",
                        "type" => "my-type"
@@ -355,7 +400,8 @@ defmodule JSONAPIPlug.PlugTest do
                        "attributes" => %{
                          "title" => "Cool Vaughn",
                          "body" => "A chill dude.",
-                         "text" => "His laid back life."
+                         "text" => "His laid back life.",
+                         "fullDescription" => "What a chill life."
                        },
                        "lid" => "3",
                        "type" => "my-type"
@@ -388,7 +434,13 @@ defmodule JSONAPIPlug.PlugTest do
                  Jason.encode!(%{
                    "data" => %{
                      "type" => "user",
-                     "attributes" => nil
+                     "attributes" => %{
+                       "firstName" => "Jerome",
+                       "lastName" => "Finch",
+                       "age" => 42,
+                       "username" => "jfinch",
+                       "password" => "cheesecake123"
+                     }
                    },
                    "relationships" => nil,
                    "included" => nil
@@ -398,26 +450,10 @@ defmodule JSONAPIPlug.PlugTest do
                |> put_req_header("accept", JSONAPIPlug.mime_type())
                |> UserResourcePlug.call([])
     end
-
-    test "processes empty attributes" do
-      assert %Conn{private: %{jsonapi_plug: %JSONAPIPlug{}}} =
-               conn(
-                 :post,
-                 "/",
-                 Jason.encode!(%{
-                   "data" => %{
-                     "type" => "user"
-                   }
-                 })
-               )
-               |> put_req_header("content-type", JSONAPIPlug.mime_type())
-               |> put_req_header("accept", JSONAPIPlug.mime_type())
-               |> UserResourcePlug.call([])
-    end
   end
 
   test "rejects id in resource" do
-    assert_raise InvalidDocument, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(
         :post,
         "/",
@@ -426,7 +462,11 @@ defmodule JSONAPIPlug.PlugTest do
             "id" => "1",
             "type" => "user",
             "attributes" => %{
-              "firstName" => "Jerome"
+              "firstName" => "Jerome",
+              "lastName" => "Finch",
+              "age" => 42,
+              "username" => "jfinch",
+              "password" => "cheesecake123"
             }
           }
         })
@@ -446,7 +486,11 @@ defmodule JSONAPIPlug.PlugTest do
                  "data" => %{
                    "type" => "user",
                    "attributes" => %{
-                     "firstName" => "Jerome"
+                     "firstName" => "Jerome",
+                     "lastName" => "Finch",
+                     "age" => 42,
+                     "username" => "jfinch",
+                     "password" => "cheesecake123"
                    },
                    "relationships" => %{
                      "company" => %{
@@ -467,7 +511,7 @@ defmodule JSONAPIPlug.PlugTest do
   end
 
   test "rejects id in included resource" do
-    assert_raise InvalidDocument, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(
         :post,
         "/",
@@ -475,7 +519,11 @@ defmodule JSONAPIPlug.PlugTest do
           "data" => %{
             "type" => "user",
             "attributes" => %{
-              "firstName" => "Jerome"
+              "firstName" => "Jerome",
+              "lastName" => "Finch",
+              "age" => 42,
+              "username" => "jfinch",
+              "password" => "cheesecake123"
             },
             "relationships" => %{
               "company" => %{
@@ -513,7 +561,11 @@ defmodule JSONAPIPlug.PlugTest do
                    "id" => "1",
                    "type" => "user",
                    "attributes" => %{
-                     "firstName" => "Jerome"
+                     "firstName" => "Jerome",
+                     "lastName" => "Finch",
+                     "age" => 42,
+                     "username" => "jfinch",
+                     "password" => "cheesecake123"
                    },
                    "relationships" => %{
                      "company" => %{
@@ -613,17 +665,21 @@ defmodule JSONAPIPlug.PlugTest do
     end
 
     test "parse_sort/2 raises on invalid sorts" do
-      assert_raise InvalidQuery, "invalid parameter sort=name for type post", fn ->
+      assert_raise InvalidRequest, "Invalid query parameter 'sort' value 'name' for 'post'", fn ->
         PostResourcePlug.call(conn(:get, "/?sort=name"), [])
       end
 
-      assert_raise InvalidQuery, "invalid parameter sort=no_prop for type user", fn ->
-        PostResourcePlug.call(conn(:get, "/?sort=author.noProp"), [])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'sort' value 'no_prop' for 'user'",
+                   fn ->
+                     PostResourcePlug.call(conn(:get, "/?sort=author.noProp"), [])
+                   end
 
-      assert_raise InvalidQuery, "invalid parameter sort=no_rel for type post", fn ->
-        PostResourcePlug.call(conn(:get, "/?sort=noRel"), [])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'sort' value 'no_rel' for 'post'",
+                   fn ->
+                     PostResourcePlug.call(conn(:get, "/?sort=noRel"), [])
+                   end
     end
 
     test "parse_filter/2 stores filters" do
@@ -723,29 +779,33 @@ defmodule JSONAPIPlug.PlugTest do
     end
 
     test "parse_include/2 errors with invalid includes" do
-      assert_raise InvalidQuery, "invalid parameter include=user for type post", fn ->
-        conn(:get, "/?include=user,comments.author")
-        |> PostResourcePlug.call([])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'include' value 'user' for 'post'",
+                   fn ->
+                     conn(:get, "/?include=user,comments.author")
+                     |> PostResourcePlug.call([])
+                   end
 
-      assert_raise InvalidQuery,
-                   "invalid parameter include=comments.author for type post",
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'include' value 'comments.author' for 'post'",
                    fn ->
                      conn(:get, "/?include=comments.author")
                      |> PostResourcePlug.call([])
                    end
 
-      assert_raise InvalidQuery,
-                   "invalid parameter include=comments.author.user for type post",
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'include' value 'comments.author.user' for 'post'",
                    fn ->
                      conn(:get, "/?include=comments.author.user")
                      |> PostResourcePlug.call([])
                    end
 
-      assert_raise InvalidQuery, "invalid parameter include=fake_rel for type post", fn ->
-        conn(:get, "/?include=fake-rel")
-        |> PostResourcePlug.call([])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'include' value 'fake_rel' for 'post'",
+                   fn ->
+                     conn(:get, "/?include=fake-rel")
+                     |> PostResourcePlug.call([])
+                   end
     end
 
     test "parse_fields/2 turns a fields map into a map of validated fields" do
@@ -755,15 +815,19 @@ defmodule JSONAPIPlug.PlugTest do
     end
 
     test "parse_fields/2 raises on invalid parsing" do
-      assert_raise InvalidQuery, "invalid parameter fields=my-type for type post", fn ->
-        conn(:get, "/?fields[my-type]=blag")
-        |> PostResourcePlug.call([])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'fields' value 'my-type' for 'post'",
+                   fn ->
+                     conn(:get, "/?fields[my-type]=blag")
+                     |> PostResourcePlug.call([])
+                   end
 
-      assert_raise InvalidQuery, "invalid parameter fields=my-type for type post", fn ->
-        conn(:get, "/?fields[my-type]=username")
-        |> PostResourcePlug.call([])
-      end
+      assert_raise InvalidRequest,
+                   "Invalid query parameter 'fields' value 'my-type' for 'post'",
+                   fn ->
+                     conn(:get, "/?fields[my-type]=username")
+                     |> PostResourcePlug.call([])
+                   end
     end
 
     test "parse_page/2 turns a fields map into a map of pagination values" do
