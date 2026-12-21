@@ -27,21 +27,17 @@ defmodule JSONAPIPlug.Normalizer do
   config :my_app, MyApp.API, normalizer: MyApp.API.Normalizer
   ```
 
-  You can return an error during parsing by raising `JSONAPIPlug.Exceptions.InvalidDocument` at
-  any point in your normalizer code.
+  You can return an error during parsing by raising `JSONAPIPlug.Exceptions.InvalidRequest` at any point in your normalizer code.
   """
 
-  alias JSONAPIPlug.{
-    Document,
-    Document.RelationshipObject,
-    Document.ResourceIdentifierObject,
-    Document.ResourceObject,
-    Exceptions.InvalidDocument,
-    Pagination,
-    Resource,
-    Resource.Attribute,
-    Resource.Links,
-    Resource.Meta
+  alias JSONAPIPlug.{Document, Pagination, Resource}
+  alias JSONAPIPlug.Exceptions.InvalidRequest
+  alias JSONAPIPlug.Resource.{Attribute, Links, Meta, Validator}
+
+  alias JSONAPIPlug.Document.{
+    RelationshipObject,
+    ResourceIdentifierObject,
+    ResourceObject
   }
 
   alias Plug.Conn
@@ -65,7 +61,7 @@ defmodule JSONAPIPlug.Normalizer do
             ) ::
               params() | no_return()
 
-  @doc "Transforms a JSON:API Document user data"
+  @doc "Transforms a JSON:API Document into user data"
   @spec denormalize(Document.t(), Resource.t(), Conn.t()) :: Conn.params() | no_return()
   def denormalize(%Document{data: nil}, _resource, _conn), do: %{}
 
@@ -87,9 +83,9 @@ defmodule JSONAPIPlug.Normalizer do
          %Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn
        ) do
     jsonapi_plug.config[:normalizer].resource_params()
-    |> denormalize_id(resource_object, resource, conn)
     |> denormalize_attributes(resource_object, resource, conn)
     |> denormalize_relationships(resource_object, document, resource, conn)
+    |> denormalize_id(resource_object, resource, conn)
   end
 
   defp denormalize_id(
@@ -113,9 +109,10 @@ defmodule JSONAPIPlug.Normalizer do
        ) do
     case {jsonapi_plug.config[:client_generated_ids], resource_object.id} do
       {true, nil} ->
-        raise InvalidDocument,
-          message: "Resource ID not received in request and API requires Client-Generated IDs",
-          reference: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
+        raise InvalidRequest,
+          status: :forbidden,
+          title: "Resource ID not received in request and API requires Client-Generated IDs",
+          detail: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
 
       {true, id} ->
         jsonapi_plug.config[:normalizer].denormalize_attribute(
@@ -128,22 +125,37 @@ defmodule JSONAPIPlug.Normalizer do
         params
 
       {false, _id} ->
-        raise InvalidDocument,
-          message: "Resource ID received in request and API forbids Client-Generated IDs",
-          reference: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
+        raise InvalidRequest,
+          status: :forbidden,
+          title: "Resource ID received in request and API forbids Client-Generated IDs",
+          detail: "https://jsonapi.org/format/1.0/#crud-creating-client-ids"
     end
   end
 
-  defp denormalize_attributes(params, %ResourceObject{} = resource_object, resource, conn) do
-    Enum.reduce(Resource.attributes(resource), params, fn attribute, params ->
-      denormalize_attribute(
+  defp denormalize_attributes(
+         params,
+         %ResourceObject{} = resource_object,
+         resource,
+         conn
+       ) do
+    params =
+      Enum.reduce(
+        Resource.attributes(resource),
         params,
-        resource_object,
-        resource,
-        attribute,
-        conn
+        &denormalize_attribute(&2, resource_object, resource, &1, conn)
       )
-    end)
+
+    case Validator.validate(resource, params, conn) do
+      {:ok, attributes} ->
+        attributes
+
+      {:error, errors} ->
+        raise InvalidRequest,
+          status: :unprocessable_content,
+          title: "Resource '#{Resource.type(resource)}' is invalid.",
+          detail: "Errors while validating resource attributes",
+          errors: errors
+    end
   end
 
   defp denormalize_attribute(
@@ -218,19 +230,19 @@ defmodule JSONAPIPlug.Normalizer do
           )
 
         {true, %RelationshipObject{data: nil}} ->
-          raise InvalidDocument,
-            message: "Null of resources for many relationship during normalization",
-            reference: nil
+          raise InvalidRequest,
+            title: "No resources for many relationship during normalization",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {true, _related_data} ->
-          raise InvalidDocument,
-            message: "Single resource for many relationship during normalization",
-            reference: nil
+          raise InvalidRequest,
+            title: "Single resource for many relationship during normalization",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {false, %RelationshipObject{data: data}} when is_list(data) ->
-          raise InvalidDocument,
-            message: "List of resources for one-to-one relationship during normalization",
-            reference: nil
+          raise InvalidRequest,
+            title: "List of resources for one-to-one relationship during normalization",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {false, %RelationshipObject{data: resource_identifier_object} = relationship_object} ->
           value =
@@ -404,14 +416,14 @@ defmodule JSONAPIPlug.Normalizer do
 
       case {related_many, related_resource} do
         {false, related_resources} when is_list(related_resources) ->
-          raise InvalidDocument,
-            message: "List of resources given to render for one-to-one relationship",
-            reference: nil
+          raise InvalidRequest,
+            title: "List of resources given to render for one-to-one relationship",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {true, _related_resource} when not is_list(related_resource) ->
-          raise InvalidDocument,
-            message: "Single resource given to render for many relationship",
-            reference: nil
+          raise InvalidRequest,
+            title: "Single resource given to render for many relationship",
+            detail: "https://jsonapi.org/format/#document-compound-documents"
 
         {_related_many, related_resource} ->
           {
@@ -512,14 +524,14 @@ defmodule JSONAPIPlug.Normalizer do
         end)
 
       {true, _related_many, related_data} when is_list(related_data) ->
-        raise InvalidDocument,
-          message: "List of resources given to render for one-to-one relationship",
-          reference: nil
+        raise InvalidRequest,
+          title: "List of resources given to render for one-to-one relationship",
+          detail: "https://jsonapi.org/format/#document-compound-documents"
 
       {true, true, _related_data} ->
-        raise InvalidDocument,
-          message: "Single resource given to render for many relationship",
-          reference: nil
+        raise InvalidRequest,
+          title: "Single resource given to render for many relationship",
+          detail: "https://jsonapi.org/format/#document-compound-documents"
 
       {true, _related_many, _related_data} ->
         put_included(included, normalize_resource(conn, related_data, options))

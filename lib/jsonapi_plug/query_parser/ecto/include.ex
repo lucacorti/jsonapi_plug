@@ -19,7 +19,7 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Include do
   preserved.
   """
 
-  alias JSONAPIPlug.{Exceptions.InvalidQuery, QueryParser, Resource}
+  alias JSONAPIPlug.{Document.ErrorObject, Exceptions.InvalidRequest, QueryParser, Resource}
 
   @behaviour QueryParser
 
@@ -39,7 +39,19 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Include do
   end
 
   def parse(%JSONAPIPlug{resource: resource}, include) do
-    raise InvalidQuery, type: Resource.type(resource), param: "include", value: include
+    title = "Invalid query parameter"
+    detail = "'include' value '#{include}' for '#{Resource.type(resource)}'"
+
+    raise InvalidRequest,
+      title: title,
+      detail: detail,
+      errors: [
+        %ErrorObject{
+          title: title,
+          detail: detail,
+          source: %ErrorObject.Source{parameter: "include"}
+        }
+      ]
   end
 
   defp valid_includes(includes, resource, allowed_includes) do
@@ -141,10 +153,20 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Include do
     end
   rescue
     ArgumentError ->
-      reraise InvalidQuery.exception(
-                type: Resource.type(resource),
-                param: "include",
-                value: Enum.join(path, ".")
+      title = "Invalid query parameter"
+      include = Enum.join(path, ".")
+      detail = "'include' value '#{include}' for '#{Resource.type(resource)}'"
+
+      reraise InvalidRequest.exception(
+                title: title,
+                detail: detail,
+                errors: [
+                  %ErrorObject{
+                    title: title,
+                    detail: detail,
+                    source: %ErrorObject.Source{parameter: "include"}
+                  }
+                ]
               ),
               __STACKTRACE__
   end

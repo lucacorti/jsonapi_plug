@@ -142,6 +142,14 @@ defprotocol JSONAPIPlug.Resource do
   def relationships(resource)
 
   @doc """
+  Resource schema
+
+  Returns the schema used to validate resource attributes.
+  """
+  @spec schema(t()) :: term()
+  def schema(resource)
+
+  @doc """
   Resource Type
 
   Returns the Resource Type of resources for the
@@ -151,10 +159,19 @@ defprotocol JSONAPIPlug.Resource do
 end
 
 defimpl JSONAPIPlug.Resource, for: Any do
-  defmacro __deriving__(module, _struct, options) do
+  alias JSONAPIPlug.Resource.Validator
+
+  defmacro __deriving__(module, struct, options) do
     options =
       options
       |> Macro.prewalk(&Macro.expand(&1, __CALLER__))
+      |> Keyword.update(:attributes, [], fn attributes ->
+        Enum.map(attributes, fn
+          {field_name, nil} -> {field_name, []}
+          {field_name, field_options} -> {field_name, field_options}
+          field_name -> {field_name, []}
+        end)
+      end)
       |> NimbleOptions.validate!(JSONAPIPlug.resource_options_schema())
 
     attributes = generate_attributes(options)
@@ -163,7 +180,8 @@ defimpl JSONAPIPlug.Resource, for: Any do
     check_fields(attributes, relationships, options)
 
     field_option = generate_field_option(options)
-    recase_field = generate_recase_field(options)
+    recase_field = generate_recase_field(attributes, relationships)
+    schema = generate_schema(attributes, options, struct)
 
     quote do
       defimpl JSONAPIPlug.Resource, for: unquote(module) do
@@ -182,23 +200,18 @@ defimpl JSONAPIPlug.Resource, for: Any do
         def path(_resource), do: unquote(options[:path])
         unquote(recase_field)
         def relationships(_resource), do: unquote(relationships)
+        def schema(_resource), do: unquote(schema)
         def type(_resource), do: unquote(options[:type])
       end
     end
   end
 
   defp generate_attributes(options) do
-    Enum.map(options[:attributes] || [], fn
-      {field_name, _field_options} -> field_name
-      field_name -> field_name
-    end)
+    Enum.map(options[:attributes] || [], fn {attribute, _options} -> attribute end)
   end
 
   defp generate_relationships(options) do
-    Enum.map(options[:relationships] || [], fn
-      {field_name, _field_options} -> field_name
-      field_name -> field_name
-    end)
+    Enum.map(options[:relationships] || [], fn {relationship, _options} -> relationship end)
   end
 
   defp check_fields(attributes, relationships, options) do
@@ -217,35 +230,42 @@ defimpl JSONAPIPlug.Resource, for: Any do
 
   defp generate_field_option(options) do
     Stream.concat(options[:attributes], options[:relationships])
-    |> Stream.map(fn
-      {field_name, nil} -> {field_name, []}
-      {field_name, field_options} -> {field_name, field_options}
-      field_name -> {field_name, []}
-    end)
     |> Enum.flat_map(fn {field_name, field_options} ->
       Enum.map(field_options, fn {field_option, value} ->
         quote do
           def field_option(_resource, unquote(field_name), unquote(field_option)),
-            do: unquote(value)
+            do: unquote(Macro.escape(value))
         end
       end)
     end)
   end
 
-  defp generate_recase_field(options) do
-    Stream.concat(options[:attributes], options[:relationships])
-    |> Stream.map(fn
-      {field_name, _field_options} -> field_name
-      field_name -> field_name
-    end)
+  defp generate_recase_field(attributes, relationships) do
+    Stream.concat(attributes, relationships)
     |> Enum.flat_map(fn field_name ->
       Enum.map([:camelize, :dasherize, :underscore], fn field_case ->
+        recased = JSONAPIPlug.recase(field_name, field_case)
+
         quote do
           def recase_field(_resource, unquote(field_name), unquote(field_case)),
-            do: unquote(JSONAPIPlug.recase(field_name, field_case))
+            do: unquote(recased)
+
+          def recase_field(_resource, unquote(to_string(field_name)), unquote(field_case)),
+            do: unquote(recased)
         end
       end)
     end)
+  end
+
+  def generate_schema(attributes, options, struct) do
+    Enum.filter(attributes, &options[:attributes][&1][:deserialize])
+    |> Enum.into(
+      %{},
+      &{to_string(&1),
+       options[:attributes][&1][:schema] || Validator.default_attribute_schema(struct)}
+    )
+    |> Zoi.map()
+    |> Macro.escape()
   end
 
   def id_attribute(_resource), do: :id
@@ -255,5 +275,6 @@ defimpl JSONAPIPlug.Resource, for: Any do
   def path(_resource), do: nil
   def recase_field(_resource, field, _case), do: field
   def relationships(_resource), do: []
+  def schema(_resource), do: nil
   def type(_resource), do: ""
 end

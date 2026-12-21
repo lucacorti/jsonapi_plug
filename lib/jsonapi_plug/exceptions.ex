@@ -1,59 +1,38 @@
 defmodule JSONAPIPlug.Exceptions do
   @moduledoc false
 
-  defmodule InvalidDocument do
+  defmodule InvalidRequest do
     @moduledoc """
-    Defines a generic exception for when an invalid document is received.
+    Invalid JSON:API Request exception
+
+    This is used to to raise errors when the request needs to be terminated immediately and reported to the client.
+
+    By default, raising this exception anywhere in the request path will respond with a 400 Bad Request with a single
+    error object containing `title` and `detail` set to the corresponding exception fields. A different status can be
+    returned by setting `status` to a valid `Plug.Conn.Status` with either an atom or an integer.
+
+    For more complex error conditions with multiple errors, the errors attribute of the exception can be provided with
+    a list of `t:JSONAPIPlug.Document.ErrorObject.t/0`. Those errors will be returned, with `status` and `code` set to the main
+    exception `status`.
     """
-    defexception message: nil, reference: nil
 
-    @spec exception(keyword()) :: Exception.t()
+    alias JSONAPIPlug.Document.ErrorObject
+
+    defexception title: nil, detail: nil, errors: [], status: :bad_request
+
+    @impl Exception
     def exception(options) do
-      message = Keyword.fetch!(options, :message)
-      reference = Keyword.fetch!(options, :reference)
-
-      %__MODULE__{message: message, reference: reference}
-    end
-  end
-
-  defmodule InvalidHeader do
-    @moduledoc """
-    Defines a generic exception for when an invalid header is received.
-    """
-    defexception header: nil, message: nil, reference: nil, status: nil
-
-    @spec exception(keyword()) :: Exception.t()
-    def exception(options) do
-      header = Keyword.fetch!(options, :header)
-      message = Keyword.fetch!(options, :message)
-      reference = Keyword.fetch!(options, :reference)
-      status = Keyword.fetch!(options, :status)
-
-      %__MODULE__{header: header, message: message, reference: reference, status: status}
-    end
-  end
-
-  defmodule InvalidQuery do
-    @moduledoc """
-    Defines a generic exception for when an invalid query parameter is received.
-    """
-    defexception message: "invalid query",
-                 type: nil,
-                 param: nil,
-                 value: nil
-
-    @spec exception(keyword()) :: Exception.t()
-    def exception(options) do
-      type = Keyword.fetch!(options, :type)
-      value = Keyword.fetch!(options, :value)
-      param = Keyword.fetch!(options, :param)
+      title = Keyword.fetch!(options, :title)
+      detail = Keyword.fetch!(options, :detail)
 
       %__MODULE__{
-        message: "invalid parameter #{param}=#{value} for type #{type}",
-        type: type,
-        param: param,
-        value: value
+        title: title,
+        detail: detail,
+        errors: options[:errors] || [%ErrorObject{title: title, detail: detail}]
       }
     end
+
+    @impl Exception
+    def message(%__MODULE__{} = exception), do: exception.title <> " " <> exception.detail
   end
 end
