@@ -2,16 +2,14 @@ defprotocol JSONAPIPlug.Resource.Validator do
   @moduledoc """
   Resource Validator
 
-  Implement this protocol to validate a JSON:API resource.
-  Validation will be performed on resource attributes before normalizig them.
+  Implement this protocol to override validation for a JSON:API resource.
+  Validation is performed by providing schemas for attributes with the `:schema` option.
 
-  This example implementation always accepts params regardless of what is received.
+  The default implementation uses `Zoi` to define schemas. By default, `Zoi.any/0` is set
+  as the default attribute schema to make validation pass if no schema is provided.
 
-  ```elixir
-    defimpl JSONAPIPlug.Resource.Validator, for: MyApp.Post do
-      def validate(%@for{} = post, _params, _conn), do: :ok
-    end
-  ```
+  For the special case of resource update (i.e. PATCH), the schema is dynamically patched to
+  add `Zoi.optional/0` to all resource attributes to allow for partial updates.
   """
 
   alias JSONAPIPlug.Document.{ErrorObject, ResourceObject}
@@ -19,6 +17,14 @@ defprotocol JSONAPIPlug.Resource.Validator do
   alias Plug.Conn
 
   @fallback_to_any true
+
+  @doc """
+  Default attribute schema
+
+  If no schema is specified on an attribute, this will provide the default.
+  """
+  @spec default_attribute_schema(Resource.t()) :: term()
+  def default_attribute_schema(resource)
 
   @doc """
   Validates the resource
@@ -34,6 +40,8 @@ defimpl JSONAPIPlug.Resource.Validator, for: Any do
   alias JSONAPIPlug.Document.ErrorObject
   alias JSONAPIPlug.Resource
   alias Plug.Conn
+
+  def default_attribute_schema(_resource), do: Zoi.any()
 
   def validate(resource, attributes, %Conn{method: "PATCH"} = conn) do
     Resource.schema(resource)

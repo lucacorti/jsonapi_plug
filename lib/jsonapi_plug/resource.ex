@@ -159,7 +159,9 @@ defprotocol JSONAPIPlug.Resource do
 end
 
 defimpl JSONAPIPlug.Resource, for: Any do
-  defmacro __deriving__(module, _struct, options) do
+  alias JSONAPIPlug.Resource.Validator
+
+  defmacro __deriving__(module, struct, options) do
     options =
       options
       |> Macro.prewalk(&Macro.expand(&1, __CALLER__))
@@ -179,7 +181,7 @@ defimpl JSONAPIPlug.Resource, for: Any do
 
     field_option = generate_field_option(options)
     recase_field = generate_recase_field(attributes, relationships)
-    schema = generate_schema(attributes, options)
+    schema = generate_schema(attributes, options, struct)
 
     quote do
       defimpl JSONAPIPlug.Resource, for: unquote(module) do
@@ -255,9 +257,13 @@ defimpl JSONAPIPlug.Resource, for: Any do
     end)
   end
 
-  def generate_schema(attributes, options) do
+  def generate_schema(attributes, options, struct) do
     Enum.filter(attributes, &options[:attributes][&1][:deserialize])
-    |> Enum.into(%{}, &{to_string(&1), options[:attributes][&1][:schema]})
+    |> Enum.into(
+      %{},
+      &{to_string(&1),
+       options[:attributes][&1][:schema] || Validator.default_attribute_schema(struct)}
+    )
     |> Zoi.map()
     |> Macro.escape()
   end

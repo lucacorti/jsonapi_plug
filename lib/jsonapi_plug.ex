@@ -203,8 +203,7 @@ defmodule JSONAPIPlug do
     ],
     schema: [
       doc: "Attribute schema",
-      type: :any,
-      default: Zoi.any()
+      type: :any
     ]
   ]
 
