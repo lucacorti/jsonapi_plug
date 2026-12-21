@@ -23,16 +23,11 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Sort do
   end
 
   def parse(%JSONAPIPlug{resource: resource}, sort) do
-    title = "Invalid query parameter"
-    detail = "'sort' value '#{sort}' for '#{Resource.type(resource)}'"
-
     raise InvalidRequest,
-      title: title,
-      detail: detail,
+      title: "Invalid query parameter",
+      detail: "'sort' value '#{sort}' for '#{Resource.type(resource)}'",
       errors: [
         %ErrorObject{
-          title: title,
-          detail: detail,
           source: %ErrorObject.Source{parameter: "sort"}
         }
       ]
@@ -54,16 +49,11 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Sort do
       )
 
     if field_name not in valid_attributes do
-      title = "Invalid query parameter"
-      detail = "'sort' value '#{field_name}' for '#{Resource.type(resource)}'"
-
       raise InvalidRequest,
-        title: title,
-        detail: detail,
+        title: "Invalid query parameter",
+        detail: "'sort' value '#{field_name}' for '#{Resource.type(resource)}'",
         errors: [
           %ErrorObject{
-            title: title,
-            detail: detail,
             source: %ErrorObject.Source{parameter: "sort"}
           }
         ]
@@ -85,16 +75,11 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Sort do
       )
 
     if field_name not in valid_relationships do
-      title = "Invalid query parameter"
-      detail = "'sort' value '#{field_name}' for '#{Resource.type(resource)}'"
-
       raise InvalidRequest,
-        title: title,
-        detail: detail,
+        title: "Invalid query parameter",
+        detail: "'sort' value '#{field_name}' for '#{Resource.type(resource)}'",
         errors: [
           %ErrorObject{
-            title: title,
-            detail: detail,
             source: %ErrorObject.Source{parameter: "sort"}
           }
         ]

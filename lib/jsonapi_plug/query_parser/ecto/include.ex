@@ -39,16 +39,11 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Include do
   end
 
   def parse(%JSONAPIPlug{resource: resource}, include) do
-    title = "Invalid query parameter"
-    detail = "'include' value '#{include}' for '#{Resource.type(resource)}'"
-
     raise InvalidRequest,
-      title: title,
-      detail: detail,
+      title: "Invalid query parameter",
+      detail: "'include' value '#{include}' for '#{Resource.type(resource)}'",
       errors: [
         %ErrorObject{
-          title: title,
-          detail: detail,
           source: %ErrorObject.Source{parameter: "include"}
         }
       ]
@@ -153,17 +148,12 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Include do
     end
   rescue
     ArgumentError ->
-      title = "Invalid query parameter"
-      include = Enum.join(path, ".")
-      detail = "'include' value '#{include}' for '#{Resource.type(resource)}'"
-
       reraise InvalidRequest.exception(
-                title: title,
-                detail: detail,
+                title: "Invalid query parameter",
+                detail:
+                  "'include' value '#{Enum.join(path, ".")}' for '#{Resource.type(resource)}'",
                 errors: [
                   %ErrorObject{
-                    title: title,
-                    detail: detail,
                     source: %ErrorObject.Source{parameter: "include"}
                   }
                 ]

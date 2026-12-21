@@ -146,36 +146,37 @@ defmodule JSONAPIPlug.Plug do
         conn,
         %{kind: :error, reason: %InvalidRequest{} = exception, stack: _stack}
       ) do
-    send_error(conn, exception.status, exception.errors)
+    send_error(conn, exception)
   end
 
   def handle_errors(conn, error) do
     Logger.error("Unhandled exception: #{inspect(error)}")
 
-    send_error(conn, :internal_server_error, [
-      %Document.ErrorObject{
+    send_error(
+      conn,
+      InvalidRequest.exception(
         title: "Internal Server Error",
-        detail: "Contact the system administrator to solve your issue."
-      }
-    ])
+        detail: "Contact the system administrator to solve your issue.",
+        status: :internal_server_error
+      )
+    )
   end
 
-  defp send_error(conn, code, errors) do
+  defp send_error(conn, exception) do
+    errors =
+      Enum.map(exception.errors, fn %ErrorObject{} = error ->
+        %{
+          error
+          | title: error.title || exception.title,
+            detail: error.detail || exception.detail,
+            status: error.status || Conn.Status.code(exception.status),
+            code: error.code || exception.status
+        }
+      end)
+
     conn
     |> put_resp_content_type(JSONAPIPlug.mime_type())
-    |> send_resp(
-      code,
-      Jason.encode!(%Document{
-        errors:
-          Enum.map(errors, fn %ErrorObject{} = error ->
-            %{
-              error
-              | status: error.status || to_string(Conn.Status.code(code)),
-                code: error.code || code
-            }
-          end)
-      })
-    )
+    |> send_resp(exception.status, Jason.encode!(%Document{errors: errors}))
     |> halt()
   end
 

@@ -28,16 +28,12 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Fields do
           |> MapSet.new(&String.to_existing_atom(JSONAPIPlug.recase(&1, :underscore)))
         rescue
           ArgumentError ->
-            title = "Invalid query parameter"
-            detail = "'fields' with value '#{fields}' for resource '#{Resource.type(resource)}'"
-
             reraise InvalidRequest.exception(
-                      title: title,
-                      detail: detail,
+                      title: "Invalid query parameter",
+                      detail:
+                        "'fields' with value '#{fields}' for resource '#{Resource.type(resource)}'",
                       errors: [
                         %ErrorObject{
-                          title: title,
-                          detail: detail,
                           source: %ErrorObject.Source{parameter: "fields"}
                         }
                       ]
@@ -49,16 +45,11 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Fields do
 
       case MapSet.subset?(requested_fields, valid_fields) do
         false when size > 0 ->
-          title = "Invalid query parameter"
-          detail = "'fields' with value '#{fields}' for '#{Resource.type(resource)}'"
-
           raise InvalidRequest,
-            title: title,
-            detail: detail,
+            title: "Invalid query parameter",
+            detail: "'fields' with value '#{fields}' for '#{Resource.type(resource)}'",
             errors: [
               %ErrorObject{
-                title: title,
-                detail: detail,
                 source: %ErrorObject.Source{parameter: "fields"}
               }
             ]
@@ -70,16 +61,11 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Fields do
   end
 
   def parse(%JSONAPIPlug{resource: resource}, fields) do
-    title = "Invalid query parameter"
-    detail = "'fields' value '#{fields}' for '#{Resource.type(resource)}'"
-
     raise InvalidRequest,
-      title: title,
-      detail: detail,
+      title: "Invalid query parameter",
+      detail: "'fields' value '#{fields}' for '#{Resource.type(resource)}'",
       errors: [
         %ErrorObject{
-          title: title,
-          detail: detail,
           source: %ErrorObject.Source{parameter: "fields"}
         }
       ]
@@ -91,16 +77,11 @@ defmodule JSONAPIPlug.QueryParser.Ecto.Fields do
     else
       case resource_for_related_type(resource, type) do
         nil ->
-          title = "Invalid query parameter"
-          detail = "'fields' value '#{type}' for '#{Resource.type(resource)}'"
-
           raise InvalidRequest,
-            title: title,
-            detail: detail,
+            title: "Invalid query parameter",
+            detail: "'fields' value '#{type}' for '#{Resource.type(resource)}'",
             errors: [
               %ErrorObject{
-                title: title,
-                detail: detail,
                 source: %ErrorObject.Source{parameter: "fields"}
               }
             ]

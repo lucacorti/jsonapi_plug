@@ -26,19 +26,13 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiation do
     if validate_header(conn, "content-type") do
       conn
     else
-      title =
-        "The 'content-type' request header must contain the JSON:API mime type (#{JSONAPIPlug.mime_type()})"
-
-      detail = "https://jsonapi.org/format/#content-negotiation."
-
       raise InvalidRequest,
         status: :usupported_media_type,
-        title: title,
-        detail: detail,
+        title:
+          "The 'content-type' request header must contain the JSON:API mime type (#{JSONAPIPlug.mime_type()})",
+        detail: "https://jsonapi.org/format/#content-negotiation.",
         errors: [
           %ErrorObject{
-            title: title,
-            detail: detail,
             source: %ErrorObject.Source{header: "content-type"}
           }
         ]
@@ -49,19 +43,13 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiation do
     if validate_header(conn, "accept") do
       conn
     else
-      title =
-        "The 'accept' request header must contain the JSON:API mime type (#{JSONAPIPlug.mime_type()})"
-
-      detail = "https://jsonapi.org/format/#content-negotiation."
-
       raise InvalidRequest,
         status: :unsupported_media_type,
-        title: title,
-        detail: detail,
+        title:
+          "The 'accept' request header must contain the JSON:API mime type (#{JSONAPIPlug.mime_type()})",
+        detail: "https://jsonapi.org/format/#content-negotiation.",
         errors: [
           %ErrorObject{
-            title: title,
-            detail: detail,
             source: %ErrorObject.Source{header: "accept"}
           }
         ]
