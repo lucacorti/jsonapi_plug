@@ -2,7 +2,7 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiationTest do
   use ExUnit.Case
   import Plug.Test
 
-  alias JSONAPIPlug.Exceptions.InvalidHeader
+  alias JSONAPIPlug.Exceptions.InvalidRequest
   alias JSONAPIPlug.Plug.ContentTypeNegotiation
   alias Plug.Conn
 
@@ -79,7 +79,7 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiationTest do
   end
 
   test "halts and returns an error if content-type header contains other media type" do
-    assert_raise InvalidHeader, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(:post, "/example", "")
       |> Conn.put_req_header("content-type", "text/html")
       |> ContentTypeNegotiation.call([])
@@ -87,7 +87,7 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiationTest do
   end
 
   test "halts and returns an error if content-type header contains other media type params" do
-    assert_raise InvalidHeader, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(:post, "/example", "")
       |> Conn.put_req_header("content-type", "#{JSONAPIPlug.mime_type()}; version=1.0")
       |> ContentTypeNegotiation.call([])
@@ -95,7 +95,7 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiationTest do
   end
 
   test "halts and returns an error if content-type header contains other media type params (multiple)" do
-    assert_raise InvalidHeader, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(:post, "/example", "")
       |> Conn.put_req_header(
         "content-type",
@@ -106,7 +106,7 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiationTest do
   end
 
   test "halts and returns an error if content-type header contains other media type params with correct accept header" do
-    assert_raise InvalidHeader, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(:post, "/example", "")
       |> Conn.put_req_header("content-type", "#{JSONAPIPlug.mime_type()}; version=1.0")
       |> Conn.put_req_header("accept", "#{JSONAPIPlug.mime_type()}")
@@ -115,7 +115,7 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiationTest do
   end
 
   test "halts and returns an error if accept header contains other media type params" do
-    assert_raise InvalidHeader, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(:post, "/example", "")
       |> Conn.put_req_header("content-type", JSONAPIPlug.mime_type())
       |> Conn.put_req_header("accept", "#{JSONAPIPlug.mime_type()}; charset=utf-8")
@@ -124,7 +124,7 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiationTest do
   end
 
   test "halts and returns an error if all accept header media types contain media type params with no content-type" do
-    assert_raise InvalidHeader, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(:post, "/example", "")
       |> Conn.put_req_header(
         "accept",
@@ -135,7 +135,7 @@ defmodule JSONAPIPlug.Plug.ContentTypeNegotiationTest do
   end
 
   test "halts and returns an error if all accept header media types contain media type params" do
-    assert_raise InvalidHeader, fn ->
+    assert_raise InvalidRequest, fn ->
       conn(:post, "/example", "")
       |> Conn.put_req_header("content-type", JSONAPIPlug.mime_type())
       |> Conn.put_req_header(
