@@ -13,7 +13,7 @@ defmodule JSONAPIPlug.Document.ErrorObject do
           id: String.t() | nil,
           links: Document.links() | nil,
           meta: Document.meta() | nil,
-          source: %{pointer: String.t()} | nil,
+          source: %{optional(:pointer | :parameter | :header) => String.t()} | nil,
           status: String.t() | nil,
           title: String.t() | nil
         }

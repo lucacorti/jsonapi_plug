@@ -105,7 +105,10 @@ defmodule JSONAPIPlug do
     Enum.join(
       [
         jsonapi_plug.base_url,
-        Map.get(resource, Resource.id_attribute(resource)) |> to_string()
+        resource
+        |> Map.get(Resource.id_attribute(resource))
+        |> to_string()
+        |> URI.encode(&URI.char_unreserved?/1)
       ],
       "/"
     )

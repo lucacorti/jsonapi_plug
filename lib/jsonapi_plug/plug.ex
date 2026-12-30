@@ -79,7 +79,7 @@ defmodule JSONAPIPlug.Plug do
                     ],
                     includes: [
                       doc:
-                        "A nested keyword list of allowed includes for this endpoint. By default all includes are allowed. To disable all include, pass `[]`.",
+                        "A nested keyword list of allowed includes. An empty list disallows all paths at that level.",
                       type: :keyword_list,
                       keys: [*: [type: :keyword_list]]
                     ],
@@ -115,8 +115,9 @@ defmodule JSONAPIPlug.Plug do
   alias Plug.Conn
 
   plug :config
-  plug ContentTypeNegotiation
   plug ResponseContentType
+  plug ContentTypeNegotiation
+  plug :validate_query_names
   plug QueryParam, :fields
   plug QueryParam, :filter
   plug QueryParam, :include
@@ -146,7 +147,7 @@ defmodule JSONAPIPlug.Plug do
         conn,
         %{kind: :error, reason: %Exceptions.InvalidDocument{} = exception, stack: _stack}
       ) do
-    send_error(conn, :bad_request, %Document.ErrorObject{
+    send_error(conn, exception.status, %Document.ErrorObject{
       detail: "#{exception.message}. See #{exception.reference} for more information."
     })
   end
@@ -157,7 +158,7 @@ defmodule JSONAPIPlug.Plug do
       ) do
     send_error(conn, exception.status, %Document.ErrorObject{
       detail: "#{exception.message}. See #{exception.reference} for more information.",
-      source: %{pointer: "/header/#{exception.header}"}
+      source: %{header: exception.header}
     })
   end
 
@@ -167,7 +168,7 @@ defmodule JSONAPIPlug.Plug do
       ) do
     send_error(conn, :bad_request, %Document.ErrorObject{
       detail: exception.message,
-      source: %{pointer: "/query/#{exception.param}"}
+      source: %{parameter: exception.param}
     })
   end
 
@@ -180,7 +181,7 @@ defmodule JSONAPIPlug.Plug do
     status_code = Conn.Status.code(code)
 
     conn
-    |> put_resp_content_type(JSONAPIPlug.mime_type())
+    |> put_resp_content_type(JSONAPIPlug.mime_type(), nil)
     |> send_resp(
       code,
       Jason.encode!(%Document{
@@ -190,6 +191,30 @@ defmodule JSONAPIPlug.Plug do
       })
     )
     |> halt()
+  end
+
+  defp validate_query_names(conn, _opts) do
+    resource = conn.private.jsonapi_plug.resource
+
+    Enum.each(conn.query_params, fn {name, value} ->
+      unless name in ~w(fields filter include page sort) or custom_query_name?(name) do
+        raise Exceptions.InvalidQuery,
+          type: Resource.type(resource),
+          param: name,
+          value: inspect(value)
+      end
+    end)
+
+    conn
+  end
+
+  defp custom_query_name?(name) do
+    Regex.match?(~r/\A[A-Za-z0-9]+:[a-z]+\z/, name) or
+      (Regex.match?(
+         ~r/\A[A-Za-z0-9\x{0080}-\x{10FFFF}](?:[A-Za-z0-9 _\x{0080}-\x{10FFFF}-]*[A-Za-z0-9\x{0080}-\x{10FFFF}])?\z/u,
+         name
+       ) and
+         not Regex.match?(~r/\A[a-z]+\z/, name))
   end
 
   defp set_base_url(%Conn{private: %{jsonapi_plug: %JSONAPIPlug{} = jsonapi_plug}} = conn, path) do

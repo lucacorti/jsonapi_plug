@@ -59,7 +59,8 @@ defmodule JSONAPIPlug.TestSupport.Resources do
               password: nil,
               first_name: nil,
               last_name: nil,
-              company: nil
+              company: nil,
+              top_posts: nil
   end
 
   defmodule Car do

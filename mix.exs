@@ -4,7 +4,7 @@ defmodule JSONAPIPlug.Mixfile do
   def project do
     [
       app: :jsonapi_plug,
-      version: "2.0.4",
+      version: "2.1.0",
       package: package(),
       description: "JSON:API library for Plug and Phoenix applications",
       elixir: "~> 1.16",
@@ -33,7 +33,7 @@ defmodule JSONAPIPlug.Mixfile do
       {:ex_doc, "~> 0.20", only: :dev, runtime: false},
       {:jason, "~> 1.0"},
       {:nimble_options, "~> 1.0"},
-      {:plug, "~> 1.0"}
+      {:plug, ">= 1.20.4 and < 2.0.0"}
     ]
   end
 

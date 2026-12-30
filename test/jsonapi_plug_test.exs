@@ -27,7 +27,7 @@ defmodule JSONAPIPlugTest do
       resource: Post,
       includes: [
         author: [company: [industry: []]],
-        other_user: [company: [industry: []]],
+        other_user: [company: [industry: [tags: []]]],
         company: []
       ]
 

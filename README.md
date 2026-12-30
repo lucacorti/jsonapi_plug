@@ -4,8 +4,10 @@ Server library to build [JSON:API](http://jsonapi.org) compliant REST APIs.
 
 ## JSON:API Support
 
-This library currently implements version `1.0` of the [JSON:API][json:api] specification.
-However, to support resource creation alongside included resources, `JSON:API 1.1` `lid` is supported.
+The library supports JSON:API 1.1 content negotiation and local identifiers (`lid`).
+Set `version: :"1.1"` in your API configuration to advertise JSON:API 1.1; the default is `:"1.0"`.
+Only configure extension and profile URIs your application implements. Controllers can read the
+selected `{extensions, profiles}` from `conn.private[:jsonapi_representation]`.
 
 ## Documentation
 
